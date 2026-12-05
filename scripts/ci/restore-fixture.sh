@@ -22,7 +22,20 @@ cleanup() {
 trap cleanup EXIT
 
 # This is a fixed synthetic PNG. Neither the database dump nor image archive leave the runner.
-printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK9sAAAAASUVORK5CYII=' | base64 --decode >"$work/fixture.png"
+python3 - "$work/fixture.png" <<'PYPNG'
+import struct
+import sys
+import zlib
+
+def chunk(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+with open(sys.argv[1], "wb") as target:
+    target.write(b"\x89PNG\r\n\x1a\n")
+    target.write(chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)))
+    target.write(chunk(b"IDAT", zlib.compress(bytes((0, 42, 87, 67)))))
+    target.write(chunk(b"IEND", b""))
+PYPNG
 curl --silent --fail --max-time 10 --cookie "$work/cookies" --header "Origin: $base" \
   --form "file=@$work/fixture.png;type=image/png" --form 'altText=CI restore fixture' \
   --output "$work/media-fixture.json" "$base/api/admin/media"
