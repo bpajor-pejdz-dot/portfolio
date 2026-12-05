@@ -131,38 +131,38 @@ export function CommentsSection({ slug }: { slug: string }) {
   }
 
   return (
-    <section className="mt-12 border-t border-white/10 pt-8">
+    <section className="discussion">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase text-sky-300">Comments</p>
-          <h2 className="mt-2 text-xl font-semibold text-white">Discussion</h2>
+          <p className="font-mono eyebrow">Comments</p>
+          <h2 className="discussion-heading">Discussion</h2>
         </div>
-        <p className="font-mono text-xs text-slate-500">{comments.length} approved</p>
+        <p className="font-mono small">{comments.length} approved</p>
       </div>
 
       <div className="mt-5 grid gap-3">
         {comments.length === 0 ? (
-          <div className="rounded-xl border border-white/10 bg-slate-900/70 p-4">
-            <p className="text-sm leading-6 text-slate-400">No approved comments yet.</p>
+          <div className="discussion-item">
+            <p className="small">No approved comments yet.</p>
           </div>
         ) : null}
 
         {comments.map((comment) => (
-          <article key={comment.id} className="rounded-xl border border-white/10 bg-slate-900/70 p-4">
+          <article key={comment.id} className="discussion-item">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-white">{comment.displayName}</h3>
-              <time className="font-mono text-xs text-slate-500" dateTime={comment.createdAt}>
+              <h3 className="discussion-author">{comment.displayName}</h3>
+              <time className="font-mono small" dateTime={comment.createdAt}>
                 {new Date(comment.createdAt).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}
               </time>
             </div>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">{comment.body}</p>
+            <p className="mt-3 whitespace-pre-wrap small">{comment.body}</p>
           </article>
         ))}
       </div>
 
-      <form onSubmit={submitComment} className="mt-6 grid gap-4 rounded-xl border border-white/10 bg-slate-900/70 p-4">
+      <form onSubmit={submitComment} className="mt-6 form">
         <div>
-          <label htmlFor="comment-display-name" className="text-sm font-medium text-white">
+          <label htmlFor="comment-display-name" className="text-sm font-medium">
             Display name
           </label>
           <input
@@ -170,11 +170,11 @@ export function CommentsSection({ slug }: { slug: string }) {
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
             autoComplete="name"
-            className="mt-2 h-11 w-full rounded-md border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none transition focus:border-sky-300"
+            className="mt-2"
           />
         </div>
         <div>
-          <label htmlFor="comment-body" className="text-sm font-medium text-white">
+          <label htmlFor="comment-body" className="text-sm font-medium">
             Comment
           </label>
           <textarea
@@ -182,7 +182,7 @@ export function CommentsSection({ slug }: { slug: string }) {
             value={body}
             onChange={(event) => setBody(event.target.value)}
             rows={4}
-            className="mt-2 w-full resize-y rounded-md border border-white/10 bg-slate-950 px-3 py-3 text-sm leading-6 text-white outline-none transition focus:border-sky-300"
+            className="mt-2 resize-y"
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -190,12 +190,12 @@ export function CommentsSection({ slug }: { slug: string }) {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="h-10 rounded-md bg-sky-300 px-4 text-sm font-semibold text-slate-950 hover:bg-sky-200 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn disabled:cursor-not-allowed disabled:opacity-60"
           >
             {status === "submitting" ? "Submitting..." : "Submit comment"}
           </button>
-          {status === "sent" ? <p className="text-sm text-emerald-300">Comment sent for moderation.</p> : null}
-          {status === "error" ? <p className="text-sm text-red-200">Comment could not be sent. Try again later.</p> : null}
+          {status === "sent" ? <p className="small">Comment sent for moderation.</p> : null}
+          {status === "error" ? <p className="discussion-error">Comment could not be sent. Try again later.</p> : null}
         </div>
       </form>
     </section>

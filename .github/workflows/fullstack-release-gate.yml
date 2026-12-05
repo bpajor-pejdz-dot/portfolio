@@ -1,0 +1,99 @@
+name: Full-stack release gate
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fullstack-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    if: github.repository == 'bpajor/portfolio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI_POSTGRES: portfolio-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Determine if full-stack tests apply
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only "$BASE_SHA" HEAD)"
+          if grep -Eq '^(apps/(web|api|mcp)/|packages/shared/|db/|scripts/ci/|compose\.dev\.yml$|package(-lock)?\.json$|\.github/workflows/fullstack-release-gate\.yml$)' <<<"$changed"; then
+            echo "run=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "No full-stack behavior changed."
+          fi
+      - uses: actions/setup-go@v5
+        if: steps.scope.outputs.run == 'true'
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: |
+            apps/api/go.sum
+            apps/mcp/go.sum
+      - uses: actions/setup-node@v6
+        if: steps.scope.outputs.run == 'true'
+        with:
+          node-version: '24'
+          cache: npm
+      - if: steps.scope.outputs.run == 'true'
+        run: npm ci --no-audit --no-fund
+      - if: steps.scope.outputs.run == 'true'
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Start isolated database
+        if: steps.scope.outputs.run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          [[ "$CI_POSTGRES" =~ ^portfolio-ci-[0-9]+-[0-9]+$ ]]
+          docker run --detach --rm --name "$CI_POSTGRES" \
+            -p 127.0.0.1:55432:5432 --tmpfs /var/lib/postgresql/data:rw,size=256m \
+            -e POSTGRES_USER=portfolio -e POSTGRES_PASSWORD=portfolio -e POSTGRES_DB=portfolio postgres:13
+          for i in {1..60}; do
+            if docker exec "$CI_POSTGRES" pg_isready -h 127.0.0.1 -U portfolio -d portfolio; then break; fi
+            sleep 1
+          done
+          docker exec "$CI_POSTGRES" pg_isready -h 127.0.0.1 -U portfolio -d portfolio
+          for migration in db/migrations/[0-9]*.sql; do
+            if [ "$migration" = db/migrations/00002_seed_initial_posts.sql ]; then
+              # This checked-in legacy seed is plain SQL, not a reversible migration.
+              cat "$migration"
+            elif grep -q '^-- +goose Up' "$migration" && grep -q '^-- +goose Down' "$migration"; then
+              sed '/^-- +goose Down/,$d' "$migration" | sed '/^-- +goose Up/d'
+            else
+              echo "Missing migration sections: $migration" >&2
+              exit 1
+            fi | docker exec -i "$CI_POSTGRES" psql -v ON_ERROR_STOP=1 -U portfolio -d portfolio
+          done
+      - name: Browser, admin and public publish flow
+        if: steps.scope.outputs.run == 'true'
+        run: bash scripts/ci/fullstack-browser.sh
+      - name: PostgreSQL-backed MCP tests
+        if: steps.scope.outputs.run == 'true'
+        working-directory: apps/mcp
+        env:
+          MCP_INTEGRATION_DATABASE_URL: postgres://portfolio:portfolio@127.0.0.1:55432/portfolio?sslmode=disable
+        run: |
+          set -euo pipefail
+          result="$(mktemp)"
+          trap 'rm -f -- "$result"' EXIT
+          go test -json ./internal/server -run '^TestSQLStoreIntegration$' -count=1 | tee "$result"
+          jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestSQLStoreIntegration")' "$result"
+      - name: Remove disposable CI database
+        if: always() && steps.scope.outputs.run == 'true'
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          [[ "$CI_POSTGRES" =~ ^portfolio-ci-[0-9]+-[0-9]+$ ]]
+          if docker container inspect "$CI_POSTGRES" >/dev/null 2>&1; then
+            docker container rm --force "$CI_POSTGRES"
+          fi

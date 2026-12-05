@@ -30,6 +30,7 @@ test.describe("admin surface", () => {
       const insertImageButton = page.getByRole("button", { name: "Insert image" });
       await expect(insertImageButton).toBeEnabled();
       await insertImageButton.click();
+      await expect(editor).toBeFocused();
       await expect(page.getByRole("img", { name: "Admin E2E hero image" })).toBeVisible();
     }
   }
@@ -78,6 +79,53 @@ test.describe("admin surface", () => {
 
     await page.goto("/admin/posts/new");
     await expect(page).toHaveURL(/\/admin\/login/);
+  });
+
+  test("keeps the admin navigation usable at narrow widths", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInByCookie(page);
+    await page.goto("/admin");
+
+    const navigation = page.getByRole("navigation", { name: "Administration" });
+    await expect(navigation.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: "Skip to content" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    await navigation.getByRole("link", { name: "Posts", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/posts$/);
+    await expect(navigation.getByRole("link", { name: "Posts", exact: true })).toHaveAttribute("aria-current", "page");
+  });
+
+  for (const width of [320, 390]) {
+    test(`keeps populated admin edit actions visible at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await signInByCookie(page);
+      for (const [section, row] of [
+        ["posts", { id: "p1", title: "A longer headline for the publishing workflow", status: "published", publishedAt: "2026-02-01" }],
+        ["projects", { id: "p2", title: "A longer title for the portfolio project", slug: "longer-portfolio-project-title", isFeatured: true, sortOrder: 1 }]
+      ] as const) {
+        await page.route(`**/api/admin/${section}`, route => route.fulfill({ json: [row] }));
+        await page.goto(`/admin/${section}`);
+        const edit = page.getByRole("link", { name: "Edit", exact: true });
+        await expect(edit).toHaveAttribute("href", `/admin/${section}/${row.id}`);
+        await expect(edit).toBeInViewport();
+        await edit.focus();
+        await expect(edit).toBeFocused();
+        await expect(edit).toBeInViewport();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      }
+    });
+  }
+
+  test("distinguishes a failed moderation request from a real empty queue", async ({ page }) => {
+    await signInByCookie(page);
+    await page.route("**/api/admin/posts", route => route.fulfill({ json: [] }));
+    await page.route("**/api/admin/comments?status=pending", route => route.fulfill({ status: 503 }));
+    await page.goto("/admin");
+    await expect(page.getByText("Published posts").locator("..").getByText("0", { exact: true })).toBeVisible();
+    await expect(page.getByText("Pending comments").locator("..").getByText("Unavailable", { exact: true })).toBeVisible();
   });
 
   test("submits admin login to the API prefix exactly once", async ({ page }) => {

@@ -53,7 +53,7 @@ export function RecentWriting() {
       {posts.map((post) => (
         <Link key={post.id} href={`/admin/posts/${post.id}`} className="block py-4 hover:text-sky-300">
           <p className="font-medium text-white">{post.title}</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm admin-muted">
             {formatPostDate(post.publishedAt)} / {post.status}
           </p>
         </Link>
