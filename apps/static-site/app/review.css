@@ -1,0 +1,43 @@
+* { box-sizing: border-box; }
+body { margin: 0; }
+.portfolio-site { min-height: 100vh; }
+.portfolio-site .profile-panel img { filter: none; }
+.portfolio-site .home-hero .inline-links { margin-top: 20px; }
+.portfolio-site .home-selected { margin-bottom: 36px; }
+.portfolio-site .profile-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-self: end;
+  width: min(100%, 290px);
+  gap: 0;
+}
+.portfolio-site .portrait-link {
+  display: block;
+  padding-top: 12px;
+}
+.portfolio-site .project-text-cover strong {
+  border-top: 1px solid #d5c9b8;
+  padding-top: 8px;
+}
+@media (max-width: 620px) {
+  .portfolio-site .profile-panel { justify-self: start; width: min(100%, 200px); }
+}
+.portfolio-site .search-layout { max-width: 840px; margin-bottom: 48px; }
+.portfolio-site .search-form { margin: 0; }
+.portfolio-site .search-count { margin: 20px 0 12px; }
+.portfolio-site .search-results p { overflow-wrap: anywhere; }
+.portfolio-site .work-copy section + section { margin-top: 32px; }
+.portfolio-site .page-head + .case-grid { margin-bottom: 48px; }
+@media (max-width: 620px) {
+  .portfolio-site .top nav { flex-wrap: wrap; gap: 4px 10px; }
+}
+/* Keep the section action clickable when it lines up with the fixed launcher. */
+.portfolio-site .home-project-section .section-head {
+  padding-inline-end: max(0px, calc(203px - max(48px, (100vw - 1200px) / 2)));
+}
+@media (max-width: 850px) {
+  .portfolio-site .home-project-section .section-head { padding-inline-end: 179px; }
+}
+@media (max-width: 620px) {
+  .portfolio-site .home-project-section .section-head { padding-inline-end: 52px; flex-wrap: wrap; }
+}

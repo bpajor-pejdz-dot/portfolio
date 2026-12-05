@@ -1,0 +1,7 @@
+/app/generated/
+
+/public/content-manifest.json
+/public/llms.txt
+/public/robots.txt
+/public/rss.xml
+/public/sitemap.xml

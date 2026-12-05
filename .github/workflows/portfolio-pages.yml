@@ -1,0 +1,103 @@
+name: Deploy static portfolio to Cloudflare Pages
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - apps/static-site/**
+      - deploy/cloudflare-pages/**
+      - .github/workflows/portfolio-pages.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-pages-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'bpajor/portfolio' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PORTFOLIO_RELEASE: '1'
+      PORTFOLIO_INDEX: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: sh apps/static-site/build.sh
+      - run: cp deploy/cloudflare-pages/_headers apps/static-site/out/_headers
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Test release in Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/portfolio-browser"
+          node apps/static-site/review/release-browser.cjs apps/static-site/out "$RUNNER_TEMP/portfolio-browser"
+      - name: Pack checked static assets
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          test -f apps/static-site/out/404.html
+          test ! -e apps/static-site/out/_worker.js
+          test ! -e apps/static-site/out/functions
+          test ! -L apps/static-site/out
+          test -z "$(find apps/static-site/out -type l -print -quit)"
+          printf "%s\n" "$GITHUB_SHA" > apps/static-site/out/portfolio-release.txt
+          tar -C apps/static-site/out -czf "$RUNNER_TEMP/site.tar.gz" .
+          cd "$RUNNER_TEMP"
+          sha256sum site.tar.gz > site.sha256
+      - uses: actions/upload-artifact@v6
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: verified-static-portfolio
+          path: |
+            ${{ runner.temp }}/site.tar.gz
+            ${{ runner.temp }}/site.sha256
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.repository == 'bpajor/portfolio' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: cloudflare-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: deploy/cloudflare-pages/toolchain
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified-static-portfolio
+          path: ${{ runner.temp }}/portfolio-artifact
+      - name: Verify and unpack checked assets
+        working-directory: ${{ runner.temp }}/portfolio-artifact
+        run: |
+          set -euo pipefail
+          sha256sum --check site.sha256
+          mkdir site
+          tar -xzf site.tar.gz -C site
+      - name: Publish to existing Pages project
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_BRANCH: ${{ vars.CLOUDFLARE_PAGES_BRANCH }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_PAGES_BRANCH"
+          wrangler=deploy/cloudflare-pages/toolchain/node_modules/.bin/wrangler
+          "$wrangler" pages deploy "$RUNNER_TEMP/portfolio-artifact/site" --project-name=bpajor-portfolio-v2-staging --branch="$CLOUDFLARE_PAGES_BRANCH"
+          test "$(curl --retry 4 --retry-delay 3 --fail --silent --show-error "https://bpajor-portfolio-v2-staging.pages.dev/portfolio-release.txt?ref=$GITHUB_SHA")" = "$GITHUB_SHA"
+          curl --retry 4 --retry-delay 3 --fail --silent --show-error --head https://bpajor-portfolio-v2-staging.pages.dev/ | grep -iE '^x-robots-tag:[[:space:]]*noindex,[[:space:]]*nofollow'

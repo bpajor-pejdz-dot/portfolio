@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "profile": {
+    "name": "d84fd00571a846beeffc888b32e3fade7b6879c85953b27cb801731793e69432",
+    "role": "587bd9f189b0efc8533bc9f7c4ab96cd8e0b540bc02d971a0d3b55704fae1637",
+    "website": "c09066f5cf927cb0fcf67b9a85781d40bfc9a432a29a8fc13fb85130e8d39319",
+    "sameAs": "0abecd24104174f7e83d270416d76feb0365ff08cb586fb0802361cbefb7a250",
+    "email": "4a3925e2e5b77c5684b958a1b899b5fddadbfea5fb3ddf00980ba87f4e516d6b"
+  },
+  "projects": {
+    "https://github.com/bpajor/pay-man-sys": "9b0a4be8f01badb7a4d13656eb91a28b710d3354c210aa16f8443a2ab7faa3b6",
+    "https://github.com/bpajor/PolElections2023-rest-api": "d63cbd1c233933cbb33a11939625cca1f4be56058072a28435c74d614405ec76"
+  },
+  "articles": {
+    "designing-low-cost-production-portfolio": "2a3ecc3773d6d4dca15624d6070bac79b14610c9c10743f85586abfa099d4345"
+  }
+}

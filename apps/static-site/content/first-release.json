@@ -1,0 +1,9 @@
+{
+  "role": "Software engineer · Backend & AI systems",
+  "lead": "I design and build systems powered by large language models, mostly in Go.",
+  "files": {
+    "app/ui/experience.jsx": "2a9c092a4caef85d5350a35121ef4d2be4953eaebea024793d153682d7f82af0",
+    "app/ui/swagger.js": "f55c551ea380225891723b318a52d3d1d4dd7992cd09642671e026499b01af58",
+    "public/images/election-swagger.jpg": "e87f185ceb948ffe04ea819a29a69b4128feeef945ca0fb78ae2083a39817bcf"
+  }
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Pay Management System",
+    "eyebrow": "Business operations",
+    "summary": "A system for monitoring employee payouts and keeping payroll-related workflows visible to internal users.",
+    "url": "https://github.com/bpajor/pay-man-sys",
+    "linkText": "Source repository ↗"
+  },
+  {
+    "title": "PolElections2023 REST API",
+    "eyebrow": "Public data API",
+    "summary": "A REST API exposing Polish parliamentary election results from 2023 through structured endpoints.",
+    "url": "https://github.com/bpajor/PolElections2023-rest-api",
+    "linkText": "Source repository ↗"
+  }
+]

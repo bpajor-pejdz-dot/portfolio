@@ -1,0 +1,64 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const { spawn } = require("node:child_process");
+const path = require("node:path");
+const out = path.resolve(process.argv[2] || path.join(__dirname, "../out"));
+const evidence = path.resolve(process.argv[3] || ".");
+const indexable = process.env.PORTFOLIO_INDEX === "1";
+const server = spawn(process.execPath, [path.join(__dirname,"../scripts/serve.cjs"),"42971",out], { stdio: "inherit" });
+const base="http://127.0.0.1:42971";
+let browser;
+(async()=>{
+  for(let n=0;n<40;n++) {try {if((await fetch(base)).ok)break;} catch {} await new Promise(r=>setTimeout(r,100));}
+  const robots=await (await fetch(base+"/robots.txt")).text();
+  assert.match(robots,indexable?/Allow: \//:/Disallow: \//);
+  const html=await (await fetch(base)).text();
+  assert.ok(html.includes(indexable ? 'name="robots" content="index, follow"' : 'name="robots" content="noindex, nofollow"'));
+  const manifest=await (await fetch(base+"/content-manifest.json")).json();
+  assert.ok(manifest.paths.includes("/about/"));
+  assert.ok(manifest.records.every(r=>r.path!=="/about/"&&r.id!=="role"));
+  assert.equal((await fetch(base+"/not-a-page/")).status,404);
+  assert.match(await (await fetch(base+"/sitemap.xml")).text(),/https:\/\/bpajor.dev\/about\//);
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
+  for(const [width,height] of [[320,720],[390,844],[1280,720],[1440,900]]){
+    const p=await browser.newPage({viewport:{width,height}});
+    let calls=0; p.on("request",r=>{if(new URL(r.url()).pathname==="/api/ask")calls++;});
+    await p.goto(base);
+    await p.evaluate(()=>document.fonts.ready);
+    assert.ok(await p.getByText("Software engineer · Backend & AI systems",{exact:true}).isVisible());
+    assert.ok(await p.getByText("I design and build systems powered by large language models, mostly in Go.",{exact:true}).isVisible());
+    assert.equal(await p.getByRole("navigation").getByRole("link",{name:"Search",exact:true}).count(),0);
+    const target=p.getByRole("link",{name:/^Project index/});
+    const launch=p.getByRole("button",{name:"Explore this work"});
+    const safe=await target.evaluate((node)=>{
+      const menu=document.querySelector(".launch").getBoundingClientRect();
+      const bounds=node.getBoundingClientRect();
+      window.scrollBy(0,bounds.y+bounds.height/2-menu.y-menu.height/2);
+      const placed=node.getBoundingClientRect();
+      const hit=document.elementFromPoint(placed.x+placed.width/2,placed.y+placed.height/2);
+      return hit===node||node.contains(hit);
+    });
+    assert.ok(safe,"Project index remained covered at "+width);
+    await target.click();
+    await p.getByRole("heading",{name:"Projects",exact:true}).waitFor();
+    assert.ok(await p.locator(".project-index .preview.api img").evaluate(async img=>{await img.decode();return img.naturalWidth===1720;}));
+    await p.getByRole("link",{name:/^Open PolElections2023 REST API/}).click();
+    const zoom=p.getByRole("button",{name:"Enlarge original Swagger screenshot"});
+    await zoom.press("Enter");
+    await p.getByRole("dialog",{name:"Original Swagger screenshot"}).waitFor();
+    await p.keyboard.press("Escape");
+    assert.ok(await zoom.evaluate(n=>n===document.activeElement));
+    await p.getByRole("navigation").getByRole("link",{name:"Experience",exact:true}).click();
+    await p.getByText("LLM systems & agent orchestration",{exact:true}).waitFor();
+    await launch.click();
+    await p.getByRole("link",{name:"Search the portfolio"}).click();
+    await p.getByRole("searchbox").fill("payouts");
+    await p.getByText(/^1 results?$/).waitFor();
+    assert.equal(calls,0);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.goto(base);
+    await p.screenshot({path:path.join(evidence,"home-"+width+".png"),fullPage:true,animations:"disabled"});
+    await p.close();
+    console.log(width+"px: approved copy, unobstructed Project index, Swagger and keyboard zoom, Experience, search and 0 inference requests");
+  }
+})().catch(err=>{console.error(err);process.exitCode=1;}).finally(async()=>{if(browser)await browser.close();server.kill();});
