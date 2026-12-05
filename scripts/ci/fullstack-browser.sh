@@ -119,3 +119,5 @@ curl --silent --fail --max-time 10 --cookie "$tmp/cookies" --output /dev/null \
 archived_status="$(curl --silent --max-time 10 --output /dev/null --write-out '%{http_code}' "$base/api/posts/$fixture_slug")"
 test "$archived_status" = 404
 node scripts/ci/cms-browser-authority.cjs after
+
+bash scripts/ci/restore-fixture.sh "$tmp"
