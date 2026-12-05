@@ -3,7 +3,7 @@ import { SiteFrame } from "../../_components/site-frame";
 import { posts } from "../../site-data";
 import { JsonLd, blogPostJsonLd, breadcrumbJsonLd, pageMetadata } from "../../seo";
 import { BlogPostClient } from "./blog-post-client";
-import { getPublishedSeoPost, seoPostToPublicPost } from "../server-posts";
+import { allowLocalPublicFixtures, getPublishedSeoPost, seoPostToPublicPost } from "../server-posts";
 
 export function generateStaticParams() {
   return posts.map((post) => ({ slug: post.slug }));
@@ -53,7 +53,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           ]}
         />
       ) : null}
-      <BlogPostClient slug={slug} initialPost={publicPost} />
+      <BlogPostClient key={slug} slug={slug} initialPost={publicPost} allowFixtures={allowLocalPublicFixtures()} />
     </SiteFrame>
   );
 }

@@ -45,23 +45,23 @@ export function PostsTable() {
   }
 
   return (
-    <div className="mt-5 overflow-hidden rounded-xl border border-white/10">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-slate-950 text-xs uppercase text-slate-500">
-          <tr>
-            <th className="px-4 py-3">Title</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3">Published</th>
-            <th className="px-4 py-3">Action</th>
+    <div className="mt-5 admin-table-frame border border-white/10">
+      <table role="table" aria-label="Posts" className="admin-collection w-full text-left text-sm">
+        <thead role="rowgroup" className="bg-slate-950 text-xs uppercase admin-muted">
+          <tr role="row">
+            <th role="columnheader" scope="col" className="px-4 py-3">Title</th>
+            <th role="columnheader" scope="col" className="px-4 py-3">Status</th>
+            <th role="columnheader" scope="col" className="px-4 py-3">Published</th>
+            <th role="columnheader" scope="col" className="px-4 py-3">Action</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/10">
+        <tbody role="rowgroup" className="divide-y divide-white/10">
           {posts.map((post) => (
-            <tr key={post.id} className="bg-slate-900/60">
-              <td className="px-4 py-4 font-medium text-white">{post.title}</td>
-              <td className="px-4 py-4 capitalize text-emerald-300">{post.status}</td>
-              <td className="px-4 py-4 text-slate-400">{formatPostDate(post.publishedAt)}</td>
-              <td className="px-4 py-4">
+            <tr role="row" key={post.id} className="bg-slate-900/60">
+              <td role="cell" data-label="Title" className="px-4 py-4 font-medium text-white">{post.title}</td>
+              <td role="cell" data-label="Status" className="px-4 py-4 capitalize text-emerald-300">{post.status}</td>
+              <td role="cell" data-label="Published" className="px-4 py-4 text-slate-400">{formatPostDate(post.publishedAt)}</td>
+              <td role="cell" data-label="Action" className="px-4 py-4">
                 <Link href={`/admin/posts/${post.id}`} className="text-sky-300 hover:text-sky-200">Edit</Link>
               </td>
             </tr>

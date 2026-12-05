@@ -1,88 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiUrl } from "../api-url";
-import { posts as staticPosts } from "../site-data";
-import { PublicPost, formatPublishedDate, readingTime, staticPostToPublicPost } from "./blog-model";
+import type { PublicPost } from "./blog-model";
+const categories = ["All", "MCP", "Cloud"] as const;
+const month = new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" });
 
-const fallbackPosts = staticPosts.map(staticPostToPublicPost);
-
-export function BlogList({ initialPosts = null }: { initialPosts?: PublicPost[] | null }) {
+export function BlogList({ initialPosts, localFixtures }: { initialPosts: PublicPost[] | null; localFixtures: PublicPost[] | null }) {
   const [posts, setPosts] = useState<PublicPost[] | null>(initialPosts);
+  const [unavailable, setUnavailable] = useState(false);
+  const [filter, setFilter] = useState<(typeof categories)[number]>("All");
 
   useEffect(() => {
-    let ignore = false;
-
-    fetch(apiUrl("/posts"))
-      .then((response) => (response.ok ? response.json() : fallbackPosts))
-      .then((nextPosts: PublicPost[]) => {
-        if (!ignore) {
-          setPosts(nextPosts);
-        }
+    const controller = new AbortController();
+    function receive(items: PublicPost[] | null) {
+      if (controller.signal.aborted) return;
+      setPosts(items);
+      setUnavailable(items === null);
+    }
+    fetch(apiUrl("/posts"), { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) return localFixtures;
+        const items = (await response.json()) as PublicPost[];
+        return items.filter(post => post.status === "published");
       })
-      .catch(() => {
-        if (!ignore) {
-          setPosts(fallbackPosts);
-        }
-      });
+      .then(receive)
+      .catch(() => receive(localFixtures));
+    return () => controller.abort();
+  }, [localFixtures]);
 
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
-  if (posts === null) {
-    return (
-      <section className="mx-auto grid max-w-6xl gap-5 px-5 pb-16 md:grid-cols-2" aria-label="Loading writing">
-        {Array.from({ length: 2 }).map((_, index) => (
-          <div key={index} className="rounded-2xl border border-white/10 bg-slate-900/80 p-5 shadow-xl shadow-black/20 md:p-6">
-            <div className="h-4 w-32 rounded bg-slate-800" />
-            <div className="mt-5 h-7 w-4/5 rounded bg-slate-800" />
-            <div className="mt-4 space-y-2">
-              <div className="h-4 rounded bg-slate-800" />
-              <div className="h-4 w-3/4 rounded bg-slate-800" />
-            </div>
-            <div className="mt-6 flex gap-2">
-              <div className="h-6 w-16 rounded-full bg-slate-800" />
-              <div className="h-6 w-20 rounded-full bg-slate-800" />
-            </div>
-          </div>
-        ))}
-      </section>
-    );
-  }
-
-  if (posts.length === 0) {
-    return (
-      <section className="mx-auto max-w-6xl px-5 pb-16">
-        <p className="rounded-2xl border border-white/10 bg-slate-900/80 p-6 text-sm text-slate-400">No writing published yet.</p>
-      </section>
-    );
-  }
+  const shown = posts?.filter((post) => filter === "All" || post.tags.some((tag) =>
+    filter === "MCP" ? /mcp/i.test(tag) : /cloud|gcp|kubernetes|infrastructure/i.test(tag)
+  ));
 
   return (
-    <section className="mx-auto grid max-w-6xl gap-5 px-5 pb-16 md:grid-cols-2">
-      {posts.map((post) => (
-        <Link key={post.slug} href={`/blog/${post.slug}`} className="group rounded-2xl border border-white/10 bg-slate-900/80 p-5 shadow-xl shadow-black/20 transition hover:-translate-y-0.5 hover:border-sky-300/40 hover:bg-slate-900 md:p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="font-mono text-xs uppercase text-slate-500">
-              {formatPublishedDate(post.publishedAt)} / {readingTime(post.contentHtmlSanitized || post.contentMarkdown || post.excerpt)}
-            </div>
-            <ArrowUpRight className="text-slate-500 transition group-hover:text-sky-300" size={22} aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-xl font-semibold tracking-tight text-white md:text-2xl">{post.title}</h2>
-          <p className="mt-3 text-sm leading-6 text-slate-400 md:text-base md:leading-7">{post.excerpt}</p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            {post.tags.map((tag) => (
-              <span key={tag} className="rounded-full border border-emerald-300/20 bg-emerald-300/5 px-3 py-1 text-xs text-emerald-100">
-                {tag}
-              </span>
-            ))}
-          </div>
-        </Link>
-      ))}
+    <section aria-label="Articles">
+      <div className="subnav" role="group" aria-label="Filter articles">
+        {categories.map((category) => <button key={category} type="button" aria-pressed={category === filter} onClick={() => setFilter(category)}>{category}</button>)}
+      </div>
+      {!shown ? <p className="site-note small" role="status">{unavailable ? "Writing is temporarily unavailable." : "Loading writing…"}</p> :
+        shown.length === 0 ? <p className="site-note small" role="status">{filter === "All" ? "No writing published yet." : `No ${filter} articles yet.`}</p> :
+          <div className="rows">
+            {shown.map((post) => {
+              const published = post.publishedAt ? new Date(post.publishedAt) : null;
+              return <Link key={post.slug} href={`/blog/${post.slug}`}>
+                <time dateTime={post.publishedAt} className="mono">{published && Number.isFinite(published.getTime()) ? month.format(published) : ""}</time>
+                <div><strong>{post.title}</strong><small>{post.excerpt}</small></div>
+                <span className="arr" aria-hidden="true">→</span>
+              </Link>;
+            })}
+          </div>}
     </section>
   );
 }

@@ -1,46 +1,31 @@
 import { projects as staticProjects } from "../site-data";
-import { serverApiUrl } from "../blog/server-posts";
+import { fetchPublicJson, allowLocalPublicFixtures } from "../blog/server-posts";
 import { PublicProject, SeoProject, publicProjectToSeoProject, staticProjectToPublicProject } from "./project-model";
 
 const fallbackPublicProjects = staticProjects.map(staticProjectToPublicProject);
 
-async function fetchJson<T>(path: string): Promise<T | null> {
-  try {
-    const response = await fetch(serverApiUrl(path), {
-      cache: "no-store",
-      headers: {
-        Accept: "application/json"
-      }
-    });
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
 export async function getPublicProjects(options: { fallbackToStatic?: boolean } = {}): Promise<PublicProject[] | null> {
-  const apiProjects = await fetchJson<PublicProject[]>("/projects");
+  const apiProjects = await fetchPublicJson<PublicProject[]>("/projects");
   if (apiProjects) {
     return apiProjects;
   }
-  return options.fallbackToStatic === false ? null : fallbackPublicProjects;
+  return options.fallbackToStatic === false || !allowLocalPublicFixtures() ? null : fallbackPublicProjects;
 }
 
 export async function getPublicProject(slug: string): Promise<PublicProject | null> {
-  const apiProject = await fetchJson<PublicProject>(`/projects/${slug}`);
+  const apiProject = await fetchPublicJson<PublicProject>(`/projects/${slug}`);
   if (apiProject) {
     return apiProject;
   }
+
+  if (!allowLocalPublicFixtures()) return null;
 
   return fallbackPublicProjects.find((project) => project.slug === slug) ?? null;
 }
 
 export async function getSeoProjects(): Promise<SeoProject[]> {
   const publicProjects = await getPublicProjects();
-  return (publicProjects ?? fallbackPublicProjects).map(publicProjectToSeoProject);
+  return (publicProjects ?? []).map(publicProjectToSeoProject);
 }
 
 export async function getSeoProject(slug: string): Promise<SeoProject | null> {

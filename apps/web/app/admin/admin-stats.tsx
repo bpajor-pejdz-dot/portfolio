@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, MessageSquare, ShieldCheck, Sparkles } from "lucide-react";
+import { FileText, MessageSquare, Sparkles } from "lucide-react";
 import { apiUrl } from "../api-url";
 import { Panel } from "./_components/admin-shell";
 import { AdminPost } from "./posts/post-model";
@@ -19,9 +19,9 @@ export function countFeaturedProjects(projects: Array<Pick<AdminProject, "isFeat
 }
 
 export function AdminStats() {
-  const [publishedPostsCount, setPublishedPostsCount] = useState<number | null>(null);
-  const [featuredProjectsCount, setFeaturedProjectsCount] = useState<number | null>(null);
-  const [pendingCommentsCount, setPendingCommentsCount] = useState<number | null>(null);
+  const [publishedPostsCount, setPublishedPostsCount] = useState<number | "unavailable" | null>(null);
+  const [featuredProjectsCount, setFeaturedProjectsCount] = useState<number | "unavailable" | null>(null);
+  const [pendingCommentsCount, setPendingCommentsCount] = useState<number | "unavailable" | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -40,7 +40,7 @@ export function AdminStats() {
       })
       .catch(() => {
         if (!ignore) {
-          setPublishedPostsCount(0);
+          setPublishedPostsCount("unavailable");
         }
       });
 
@@ -66,7 +66,7 @@ export function AdminStats() {
       })
       .catch(() => {
         if (!ignore) {
-          setFeaturedProjectsCount(0);
+          setFeaturedProjectsCount("unavailable");
         }
       });
 
@@ -92,7 +92,7 @@ export function AdminStats() {
       })
       .catch(() => {
         if (!ignore) {
-          setPendingCommentsCount(0);
+          setPendingCommentsCount("unavailable");
         }
       });
 
@@ -104,18 +104,17 @@ export function AdminStats() {
   const stats = [
     { label: "Published posts", value: publishedPostsCount === null ? "..." : publishedPostsCount, icon: FileText },
     { label: "Featured projects", value: featuredProjectsCount === null ? "..." : featuredProjectsCount, icon: Sparkles },
-    { label: "Pending comments", value: pendingCommentsCount === null ? "..." : pendingCommentsCount, icon: MessageSquare },
-    { label: "Security checks", value: 4, icon: ShieldCheck }
+    { label: "Pending comments", value: pendingCommentsCount === null ? "..." : pendingCommentsCount, icon: MessageSquare }
   ];
 
   return (
-    <div className="grid gap-4 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
       {stats.map((stat) => {
         const Icon = stat.icon;
         return (
           <Panel key={stat.label}>
-            <Icon className="text-sky-300" size={20} aria-hidden="true" />
-            <p className="mt-5 text-3xl font-semibold text-white">{stat.value}</p>
+            <Icon className="admin-metric-icon" size={20} aria-hidden="true" />
+            <p className={stat.value === "unavailable" ? "mt-2 text-sm font-semibold admin-muted" : "mt-2 text-3xl font-semibold text-white"}>{stat.value === "unavailable" ? "Unavailable" : stat.value}</p>
             <p className="mt-1 text-sm text-slate-400">{stat.label}</p>
           </Panel>
         );

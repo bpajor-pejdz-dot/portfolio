@@ -29,6 +29,10 @@ func run() error {
 	readToken := strings.TrimSpace(os.Getenv("MCP_SMOKE_READ_TOKEN"))
 	adminToken := strings.TrimSpace(os.Getenv("MCP_SMOKE_ADMIN_TOKEN"))
 	origin := strings.TrimSpace(os.Getenv("MCP_SMOKE_ORIGIN"))
+	writeGate := os.Getenv("MCP_SMOKE_DISPOSABLE_WRITE_GATE") == "1"
+	if writeGate && (os.Getenv("GITHUB_ACTIONS") != "true" || baseURL != "http://localhost:9080" || origin != baseURL) {
+		return errors.New("write gate requires the dedicated GitHub Actions loopback fixture")
+	}
 	if baseURL == "" {
 		return errors.New("MCP_SMOKE_BASE_URL is required")
 	}
@@ -65,8 +69,10 @@ func run() error {
 	if err := verifyReadSession(ctx, readSession); err != nil {
 		return err
 	}
-	if err := verifyReadTokenCannotWrite(ctx, readSession); err != nil {
-		return err
+	if !writeGate {
+		if err := verifyReadTokenCannotWrite(ctx, readSession); err != nil {
+			return err
+		}
 	}
 
 	adminSession, err := connect(ctx, endpoint, adminToken, origin)
@@ -75,6 +81,9 @@ func run() error {
 	}
 	defer adminSession.Close()
 
+	if writeGate {
+		return verifyDisposableWriteBoundary(ctx, readSession, adminSession)
+	}
 	if err := verifyAdminSession(ctx, adminSession); err != nil {
 		return err
 	}
@@ -211,6 +220,42 @@ func verifyAdminSession(ctx context.Context, session *mcp.ClientSession) error {
 	}
 	if strings.Contains(strings.ToLower(err.Error()), "admin token required") {
 		return fmt.Errorf("admin token was rejected by create_draft_post: %w", err)
+	}
+	return nil
+}
+
+func verifyDisposableWriteBoundary(ctx context.Context, read, admin *mcp.ClientSession) error {
+	const slug = "ci-disposable-mcp-scope"
+	params := &mcp.CallToolParams{
+		Name: "create_draft_post",
+		Arguments: map[string]any{
+			"slug": slug, "title": "CI disposable MCP scope check",
+			"excerpt": "Synthetic fixture content.", "contentMarkdown": "Disposable CI draft.",
+		},
+	}
+	denied, err := read.CallTool(ctx, params)
+	if err != nil || denied == nil || !denied.IsError {
+		return errors.New("read token did not receive an explicit tool denial")
+	}
+	reason, err := textResult(denied)
+	if err != nil || !strings.Contains(reason, "admin token required") {
+		return errors.New("read denial did not identify insufficient privilege")
+	}
+	created, err := admin.CallTool(ctx, params)
+	if err != nil || created == nil || created.IsError {
+		return errors.New("admin token could not create the same valid draft")
+	}
+	body, err := textResult(created)
+	if err != nil {
+		return err
+	}
+	var draft struct {
+		ID     string `json:"id"`
+		Slug   string `json:"slug"`
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal([]byte(body), &draft); err != nil || draft.ID == "" || draft.Slug != slug || draft.Status != "draft" {
+		return errors.New("admin result did not identify the expected disposable draft")
 	}
 	return nil
 }

@@ -2,7 +2,9 @@ import { posts as staticPosts } from "../site-data";
 import { PublicPost, SeoBlogPost, blogPostToPublicPost, publicPostToBlogPost, staticPostToPublicPost } from "./blog-model";
 
 const fallbackPublicPosts = staticPosts.map(staticPostToPublicPost);
-const fallbackSeoPosts = fallbackPublicPosts.map(publicPostToBlogPost);
+export function browserWritingFixtures() {
+  return allowLocalPublicFixtures() ? [...fallbackPublicPosts].reverse() : null;
+}
 
 function trimSlashes(value: string) {
   return value.replace(/^\/+|\/+$/g, "");
@@ -24,7 +26,12 @@ export function serverApiUrl(path: string) {
   return `${base.replace(/\/+$/, "")}/${trimSlashes(path)}`;
 }
 
-async function fetchJson<T>(path: string): Promise<T | null> {
+export function allowLocalPublicFixtures() {
+  // A configured content API is authoritative, including when a previously public item disappears.
+  return !process.env.API_INTERNAL_BASE_URL && !process.env.SERVER_API_BASE_URL && !process.env.NEXT_PUBLIC_API_BASE_URL;
+}
+
+export async function fetchPublicJson<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(serverApiUrl(path), {
       cache: "no-store",
@@ -42,23 +49,24 @@ async function fetchJson<T>(path: string): Promise<T | null> {
 }
 
 export async function getPublishedPublicPosts(options: { fallbackToStatic?: boolean } = {}): Promise<PublicPost[] | null> {
-  const apiPosts = await fetchJson<PublicPost[]>("/posts");
+  const apiPosts = await fetchPublicJson<PublicPost[]>("/posts");
   if (apiPosts) {
-    return apiPosts;
+    return apiPosts.filter(post => post.status === "published");
   }
-  return options.fallbackToStatic === false ? null : fallbackPublicPosts;
+  return options.fallbackToStatic === false || !allowLocalPublicFixtures() ? null : fallbackPublicPosts;
 }
 
 export async function getPublishedSeoPosts(): Promise<SeoBlogPost[]> {
   const publicPosts = await getPublishedPublicPosts();
-  return (publicPosts ?? fallbackPublicPosts).map(publicPostToBlogPost);
+  return (publicPosts ?? []).map(publicPostToBlogPost);
 }
 
 export async function getPublishedPublicPost(slug: string): Promise<PublicPost | null> {
-  const apiPost = await fetchJson<PublicPost>(`/posts/${slug}`);
+  const apiPost = await fetchPublicJson<PublicPost>(`/posts/${slug}`);
   if (apiPost) {
-    return apiPost;
+    return apiPost.status === "published" ? apiPost : null;
   }
+  if (!allowLocalPublicFixtures()) return null;
 
   return fallbackPublicPosts.find((post) => post.slug === slug) ?? null;
 }

@@ -65,3 +65,13 @@ func (smokeStore) ModerateComment(context.Context, mcpserver.ModerateCommentInpu
 func (smokeStore) AuthenticateMCPToken(context.Context, string) (mcpserver.Role, bool, error) {
 	return "", false, nil
 }
+
+func TestDisposableWriteGateRefusesOtherOrigins(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("MCP_SMOKE_DISPOSABLE_WRITE_GATE", "1")
+	t.Setenv("MCP_SMOKE_BASE_URL", "https://example.invalid")
+	t.Setenv("MCP_SMOKE_ORIGIN", "https://example.invalid")
+	if err := run(); err == nil || err.Error() != "write gate requires the dedicated GitHub Actions loopback fixture" {
+		t.Fatalf("unexpected result for a non-loopback write gate: %v", err)
+	}
+}

@@ -22,23 +22,23 @@ test.describe("public website", () => {
     };
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: /building reliable backend platforms/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Błażej Pajor" })).toBeVisible();
 
     await page.goto("/projects");
-    await expect(page.getByRole("heading", { name: /practical systems/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /pay management system/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /payment management system/i })).toBeVisible();
 
     await page.route("**/api/posts", async (route) => {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([blogPost]) });
     });
 
     await page.goto("/blog");
-    await expect(page.getByRole("heading", { name: /technical writing/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Engineering notes" })).toBeVisible();
     await expect(page.getByRole("link", { name: /core route writing/i })).toBeVisible();
 
     await page.goto("/contact");
-    await expect(page.getByRole("heading", { name: /let's talk about backend/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: "github.com/bpajor" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Say hello." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "GitHub →" })).toBeVisible();
   });
 
   test("serves GEO and crawler assets", async ({ page }) => {
@@ -184,7 +184,7 @@ test.describe("public website", () => {
 
     await page.goto("/blog");
 
-    await expect(page.getByRole("heading", { name: /technical writing/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Engineering notes" })).toBeVisible();
     await expect(page.getByRole("link", { name: /low-cost production portfolio/i })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /mcp as a portfolio interface/i })).toHaveCount(0);
 
