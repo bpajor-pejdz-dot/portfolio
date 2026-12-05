@@ -110,6 +110,7 @@ test "$revoked" = 401
 printf '%s\n' 'MCP smoke verified read/admin scope and token revocation.'
 
 # Withdraw one known migration-provided fixture from this run's disposable database.
+node scripts/ci/cms-browser-authority.cjs before
 fixture_slug=designing-low-cost-production-portfolio
 fixture_id="$(curl --silent --fail --max-time 10 "$base/api/posts/$fixture_slug" |
   jq -er '.id | strings | select(length > 0)')"
@@ -117,4 +118,4 @@ curl --silent --fail --max-time 10 --cookie "$tmp/cookies" --output /dev/null \
   --header "Origin: $base" --request DELETE "$base/api/admin/posts/$fixture_id"
 archived_status="$(curl --silent --max-time 10 --output /dev/null --write-out '%{http_code}' "$base/api/posts/$fixture_slug")"
 test "$archived_status" = 404
-node scripts/ci/cms-browser-authority.cjs
+node scripts/ci/cms-browser-authority.cjs after

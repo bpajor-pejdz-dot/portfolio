@@ -10,10 +10,22 @@ const title = "Designing a low-cost production portfolio platform";
 async function check() {
   assert.equal(process.env.GITHUB_ACTIONS, "true", "The check is only for the isolated CI stack");
   const article = base + "/blog/" + slug;
+  const phase = process.argv[2];
+  assert.ok(phase === "before" || phase === "after", "Expected an explicit regression checkpoint");
   const response = await fetch(article);
   const html = await response.text();
+  const sitemapResponse = await fetch(base + "/sitemap.xml");
+  assert.ok(sitemapResponse.ok, "The sitemap itself must succeed");
+  const sitemap = await sitemapResponse.text();
+  assert.ok(sitemap.includes("<urlset") && sitemap.includes("<loc>"), "Expected a populated XML sitemap");
+  if (phase === "before") {
+    assert.ok(response.ok && html.includes(title), "Seeded article should be visible before withdrawal");
+    assert.ok(sitemap.includes("/blog/" + slug), "Seeded article should be present in sitemap before withdrawal");
+    console.log("Published fixture verified in initial HTML and sitemap.");
+    return;
+  }
+  assert.ok([200, 404].includes(response.status) && html.includes("Post not found"), "Expected the article absence page");
   assert.ok(!html.includes(title), "Withdrawn article must not appear in the initial response");
-  const sitemap = await (await fetch(base + "/sitemap.xml")).text();
   assert.ok(!sitemap.includes("/blog/" + slug), "Withdrawn article must not be in the sitemap");
 
   const browser = await chromium.launch();
