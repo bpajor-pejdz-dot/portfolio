@@ -5,6 +5,7 @@ import { ContactForm } from "../ui/contact-form";
 import { PortfolioChat } from "../chat";
 import { articles, paths, profile, projects, records } from "../content";
 import Search from "../search";
+import {ProjectCopyProvider,ProjectText} from "../project-copy";
 import firstRelease from "../../content/first-release.json";
 
 const privateReview = process.env.PRIVATE_UX_REVIEW === "1";
@@ -42,7 +43,8 @@ export async function generateMetadata({ params }) {
 }
 
 function Frame({ path, children }) {
-  return <div className="portfolio-site">
+  const dynamicProjects=process.env.PORTFOLIO_DYNAMIC_WRITING==="1" && (path==="/"||path==="/search/"||path.startsWith("/projects/"));
+  return <ProjectCopyProvider enabled={dynamicProjects}><div className="portfolio-site">
     <a className="skip" href="#main">Skip to content</a>
     <header className="wrap top">
       <a className="brand" href="/">{profile.name}<span>.</span></a>
@@ -52,7 +54,7 @@ function Frame({ path, children }) {
     <main className="wrap" id="main" tabIndex={-1}>{children}</main>
     <footer className="wrap footer"><span>{profile.name}</span><div className="footer-links"><a href="/contact/">Contact</a></div></footer>
     <PortfolioChat replay={privateReview} />
-  </div>;
+  </div></ProjectCopyProvider>;
 }
 
 const electionsPath = "/projects/pol-elections-2023-rest-api/";
@@ -69,8 +71,8 @@ function ProjectCard({ project }) {
             : <><strong>Employee payouts</strong><strong>Payroll visibility for internal users</strong></>}
         </div>}
     <div className="mono tagline">{elections ? "DATA API" : "BUSINESS OPERATIONS"}</div>
-    <h3><a href={project.path}>{project.title}</a></h3>
-    <p>{project.text}</p>
+    <h3><a href={project.path}><ProjectText path={project.path} field="title" fallback={project.title} /></a></h3>
+    <p><ProjectText path={project.path} field="summary" fallback={project.text} /></p>
   </article>;
 }
 
@@ -102,7 +104,7 @@ function Home() {
     </section>}
     {project && <section className="home-project-section" aria-labelledby="personal-projects">
       <SectionHead title="Personal projects" id="personal-projects" link={<a className="textlink" href="/projects/">Project index →</a>} />
-      <div className="home-selected"><article className="project"><h3><a href={project.path}>{project.title} →</a></h3><p>{project.text}</p></article></div>
+      <div className="home-selected"><article className="project"><h3><a href={project.path}><ProjectText path={project.path} field="title" fallback={project.title} /> →</a></h3><p><ProjectText path={project.path} field="summary" fallback={project.text} /></p></article></div>
     </section>}
   </>;
 }
@@ -133,10 +135,10 @@ function PageBody({ path, sections }) {
   const project = sections.find(section => section.source);
   const index = project ? "/projects/" : "/blog/";
   return <>
-    <PageIntro eyebrow={project ? "PERSONAL WORK" : "ENGINEERING NOTES"} title={heading(path)}
+    <PageIntro eyebrow={project ? "PERSONAL WORK" : "ENGINEERING NOTES"} title={project?<ProjectText path={project.path} field="title" fallback={heading(path)} />:heading(path)}
       crumb={<a className="crumb" href={index}>← {project ? "All projects" : "All writing"}</a>} />
     {project ? <div className="case-grid" id={project.id}>
-      <div>{fullProfile && project.path === electionsPath && <SwaggerGallery />}<div className="site-note"><p>{project.text}</p></div></div>
+      <div>{fullProfile && project.path === electionsPath && <SwaggerGallery />}<div className="site-note"><p><ProjectText path={project.path} field="summary" fallback={project.text} /></p></div></div>
       <dl className="case-meta"><div><dt>LINKS</dt><dd><a className="textlink" href={project.source}>{project.linkText}</a></dd></div></dl>
     </div> : <div className="work-copy">{sections.map(section =>
       <section id={section.id} key={section.id}><h2>{section.title}</h2><p>{section.text}</p></section>)}</div>}

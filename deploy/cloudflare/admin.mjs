@@ -3,6 +3,7 @@ import {css} from './dist/assets.mjs';
 import {richEditor} from './dist/rich-editor.mjs';
 import {moderate,moderateRoute} from './comments.mjs';
 import {findInlineImages} from './markdown.mjs';
+import {manageProjects,projectRoute} from './projects.mjs';
 import {deleteUnusedMedia,imageId,inspectMedia,listMedia,readMedia,uploadMedia} from './media.mjs';
 
 const esc=value=>String(value??'').replace(/[<>&"']/g,key=>({ '<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;' })[key]);
@@ -11,7 +12,7 @@ const baseHeaders={'Cache-Control':'no-store, private','X-Robots-Tag':'noindex, 
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const slugPattern=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 function view(title,body,status=200,loggedIn=false,withEditor=false){
-  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' · Portfolio admin</title>'+css.map(s=>'<link rel="stylesheet" href="'+s+'">').join('')+(withEditor?'<link rel="stylesheet" href="'+richEditor.css+'"><script type="module" src="'+richEditor.js+'"></script>':'')+'</head><body><div class="portfolio-site"><header class="wrap top"><a class="brand" href="/">Błażej Pajor<span>.</span></a>'+(loggedIn?'<nav aria-label="Admin"><a href="/admin/">Writing dashboard</a><a href="/admin/posts/new">New post</a><a href="/admin/media/">Media library</a><a href="/admin/comments/">Comments</a></nav>':'')+'</header><main class="wrap"><header class="page-head"><span class="mono eyebrow">OWNER / WRITING</span><h1>'+esc(title)+'</h1></header>'+body+'</main></div></body></html>',{status,headers:{...baseHeaders,'Content-Type':'text/html; charset=utf-8'}});
+  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' · Portfolio admin</title>'+css.map(s=>'<link rel="stylesheet" href="'+s+'">').join('')+(withEditor?'<link rel="stylesheet" href="'+richEditor.css+'"><script type="module" src="'+richEditor.js+'"></script>':'')+'</head><body><div class="portfolio-site"><header class="wrap top"><a class="brand" href="/">Błażej Pajor<span>.</span></a>'+(loggedIn?'<nav aria-label="Admin"><a href="/admin/">Writing dashboard</a><a href="/admin/posts/new">New post</a><a href="/admin/media/">Media library</a><a href="/admin/comments/">Comments</a><a href="/admin/projects/">Projects</a></nav>':'')+'</header><main class="wrap"><header class="page-head"><span class="mono eyebrow">OWNER / WRITING</span><h1>'+esc(title)+'</h1></header>'+body+'</main></div></body></html>',{status,headers:{...baseHeaders,'Content-Type':'text/html; charset=utf-8'}});
 }
 const redirect=(path,cookie)=>new Response(null,{status:303,headers:{...baseHeaders,Location:path,...(cookie?{'Set-Cookie':cookie}:{})}});
 const signIn=(invalid=false)=>view('Sign in','<form class="form" action="/admin/login" method="post"><label>Owner key <input name="key" type="password" minlength="64" maxlength="64" pattern="[a-f0-9]{64}" autocomplete="current-password" required></label>'+(invalid?'<p role="alert">Sign-in failed.</p>':'')+'<button class="btn" type="submit">Sign in</button></form>',invalid?401:200);
@@ -92,6 +93,7 @@ export async function admin(request,env){
   }
   const session=await readSession(request,env);
   if(!session)return method==='POST'?view('Sign-in required','',401):redirect('/admin/login');
+  if(projectRoute(pathname))return manageProjects(request,env,view);
   if(moderateRoute(pathname))return moderate(request,env,view);
   if(pathname==='/admin/media/options'&&method==='GET'){
     const images=await listMedia(env.DB);

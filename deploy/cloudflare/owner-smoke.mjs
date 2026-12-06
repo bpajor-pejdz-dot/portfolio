@@ -45,7 +45,7 @@ server.on('request',async(req,res)=>{
 let browser;
 try{
   const db=await mf.getD1Database('DB');
-  for(const name of ['0001_publishing.sql','0002_owner_sessions.sql','0003_covers.sql','0004_cover_index.sql','0005_comments.sql','0006_inline_media.sql']){
+  for(const name of ['0001_publishing.sql','0002_owner_sessions.sql','0003_covers.sql','0004_cover_index.sql','0005_comments.sql','0006_inline_media.sql','0007_project_copy.sql']){
     const sql=await readFile(new URL('migrations/'+name,import.meta.url),'utf8');
     await db.exec(sql.split(';').map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean).map(s=>s+';').join('\n'));
   }
@@ -279,6 +279,32 @@ try{
   await expect(rich.getByRole('heading',{name:'Media library'})).toBeVisible();
   assert.equal((await rich.request.get(coverPrivate)).status(),404);
   assert.equal((await rich.request.post('/admin/media/upload',{headers:{Origin:base,'Content-Type':'image/jpeg'},data:canonical})).status(),201,'Deleting an unused image reclaims one slot');
+  await rich.getByRole('link',{name:'Projects',exact:true}).click();
+  await expect(rich.getByRole('heading',{name:'Project copy'})).toBeVisible();
+  await rich.getByRole('link',{name:/Pay Management System/i}).click();
+  await expect(rich.getByRole('heading',{name:'Edit project copy'})).toBeVisible();
+  const projectPath=new URL(rich.url()).pathname;
+  const projectData={action:'publish',title:'Alternate Project Title',summary:'Distinctive project narrative for the test.'};
+  assert.equal((await publicPage.request.post(projectPath,{headers:{Origin:base},form:projectData})).status(),401);
+  assert.equal((await rich.request.post(projectPath,{headers:{Origin:'https://other.invalid'},form:projectData})).status(),403);
+  assert.equal((await rich.request.post('/admin/projects/not-approved',{headers:{Origin:base},form:projectData})).status(),404);
+  await rich.getByLabel('Project title').fill(projectData.title);
+  await rich.getByLabel('Project summary').fill(projectData.summary);
+  await rich.getByRole('button',{name:'Publish project copy'}).click();
+  await expect(rich.getByRole('button',{name:'Restore reviewed copy'})).toBeVisible();
+  assert.match(await (await publicPage.request.get('/projects/')).text(),/Pay Management System/,'Path must still contain the reviewed copy without JS/D1');
+  await publicPage.goto('/projects/');
+  await publicPage.getByRole('link',{name:projectData.title,exact:true}).click();
+  await expect(publicPage).toHaveURL(/\/projects\/pay-management-system\/$/);
+  await expect(publicPage.getByRole('heading',{name:projectData.title})).toBeVisible();
+  await expect(publicPage.getByText(projectData.summary,{exact:true})).toBeVisible();
+  await publicPage.goto('/search/');
+  await publicPage.getByRole('searchbox').fill('distinctive');
+  await expect(publicPage.getByRole('link',{name:/Alternate Project Title/i})).toBeVisible();
+  await rich.getByRole('button',{name:'Restore reviewed copy'}).click();
+  await expect(rich.getByLabel('Project title')).toHaveValue('Pay Management System');
+  await publicPage.goto('/projects/');
+  await expect(publicPage.getByRole('link',{name:'Pay Management System',exact:true})).toBeVisible();
   const replacement=await login(key);
   assert.equal(replacement.status,303);
   const laterCookie=replacement.headers.get('Set-Cookie').split(';')[0];
@@ -289,7 +315,7 @@ try{
   await mf.setOptions({...options,bindings:{OWNER_ORIGIN:base,OWNER_KEY_SHA256:digest(randomBytes(32).toString('hex'))}});
   assert.equal((await mf.dispatchFetch(base+'/admin/',{headers:{Cookie:freshCookie},redirect:'manual'})).status,303);
   assert.equal((await login(key)).status,401);
-  console.log('PASS HTTPS owner login, draft, publish, mobile article, archive, wrong origin, hashed cookie session, logout, expiry, key rotation, original rich editing on mobile, and private cover upload, size/storage caps and public access only while published, reuse and guarded deletion from the owner library, and gated public comments with approval, spam, erasure and daily ceiling, plus inline media publication and reference-safe deletion.');
+  console.log('PASS HTTPS owner login, draft, publish, mobile article, archive, wrong origin, hashed cookie session, logout, expiry, key rotation, original rich editing on mobile, and private cover upload, size/storage caps and public access only while published, reuse and guarded deletion from the owner library, and gated public comments with approval, spam, erasure and daily ceiling, plus inline media publication and reference-safe deletion, and owner project copy edit/reset with stable paths and search.');
 } finally {
   if(browser)await browser.close();
   server.closeAllConnections();

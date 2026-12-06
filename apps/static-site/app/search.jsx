@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {useProjectCopy} from "./project-copy";
 
 export default function Search({ records, dynamicWriting = false }) {
   const [query, setQuery] = useState("");
@@ -22,8 +23,13 @@ export default function Search({ records, dynamicWriting = false }) {
       }).catch(() => { /* Keep approved built-in results available during an API outage. */ });
     return () => controller.abort();
   }, [dynamicWriting]);
+  const projects = useProjectCopy();
+  const combined = records.map(record => {
+    const project = record.source && projects[record.path];
+    return project ? { ...record, title: project.title, text: project.summary } : record;
+  });
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const hits = [...records, ...published].filter(record => words.every(word =>
+  const hits = [...combined, ...published].filter(record => words.every(word =>
     (record.title + " " + record.text + " " + (record.article || "")).toLowerCase().includes(word)));
   return <div className="search-layout">
     <div className="form search-form">

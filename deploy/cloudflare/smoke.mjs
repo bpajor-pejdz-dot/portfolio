@@ -31,7 +31,7 @@ const get=path=>mf.dispatchFetch(base+path,{redirect:'manual'});
 let browser;
 try{
   const db=await mf.getD1Database('DB');
-  for(const name of ['0001_publishing.sql','0002_owner_sessions.sql','0003_covers.sql','0004_cover_index.sql','0005_comments.sql','0006_inline_media.sql']){
+  for(const name of ['0001_publishing.sql','0002_owner_sessions.sql','0003_covers.sql','0004_cover_index.sql','0005_comments.sql','0006_inline_media.sql','0007_project_copy.sql']){
     const sql=await readFile(new URL('migrations/'+name,import.meta.url),'utf8');
     await db.exec(sql.split(';').map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean).map(s=>s+';').join('\n'));
   }
@@ -75,12 +75,20 @@ try{
   await expect(page.getByRole('link',{name:/A <real> note/i})).toBeVisible();
   await page.getByRole('searchbox').fill('private-note');
   await expect(page.getByText('0 results',{exact:true})).toBeVisible();
+  const currentProjects=await (await get('/api/projects')).json();
+  assert.equal(currentProjects.length,2);
+  assert(currentProjects.some(row=>row.title==='Pay Management System'));
+  assert.match(await (await get('/projects/')).text(),/Pay Management System/);
   await page.goto('/projects/');
   await expect(page.getByRole('link',{name:/Polish elections|PolElections|Polish parliamentary/i}).first()).toBeVisible();
   await expect(page.getByRole('link',{name:/Pay Management System/i}).first()).toBeVisible();
   await page.goto('/blog/public-note/');
   await expect(page.getByRole('heading',{name:'A <real> note'})).toBeVisible();
   assert.equal(await page.locator('head link[rel=stylesheet]').count(),1);
+  await db.exec('DROP TABLE project_copy;');
+  assert.equal((await get('/api/projects')).status,503);
+  await page.goto('/projects/');
+  await expect(page.getByRole('link',{name:/Pay Management System/i}).first()).toBeVisible();
   await db.exec('DROP TABLE posts;');
   assert.equal((await get('/blog/')).status,503);
   assert.equal((await get('/api/posts')).status,503);

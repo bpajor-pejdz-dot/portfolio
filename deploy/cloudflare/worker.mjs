@@ -4,6 +4,7 @@ import {markup} from './markdown.mjs';
 import {readMedia} from './media.mjs';
 import {enabledOrigin,readSession} from './owner.mjs';
 import {commentSlug,showComments,submitComment} from './comments.mjs';
+import {publishedProjects} from './projects.mjs';
 
 const origin='https://bpajor.dev';
 const common={'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'strict-origin-when-cross-origin','Cache-Control':'no-store'};
@@ -37,6 +38,7 @@ async function worker(request,env) {
     return readMedia(request,env.DB,id,true);
   }
   const api=pathname.startsWith('/api/');
+  if(pathname==='/api/projects')return json(await publishedProjects(env.DB));
   if(pathname==='/blog')return new Response(null,{status:308,headers:{Location:'/blog/',...common}});
   const detail=eligible.exec(pathname);
   const apiDetail=/^\/api\/posts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(pathname);

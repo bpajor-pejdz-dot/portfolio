@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export function PageIntro({ eyebrow, title, body, crumb }: {
   eyebrow: string;
-  title: string;
+  title: ReactNode;
   body?: string;
   crumb?: ReactNode;
 }) {
