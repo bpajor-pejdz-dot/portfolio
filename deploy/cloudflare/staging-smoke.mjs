@@ -6,7 +6,7 @@ import {stagingName} from './staging-config.mjs';
 export function approvedStagingOrigin(value){
   const u=new URL(String(value));
   const parts=u.hostname.split('.');
-  if(u.origin!==value||u.protocol!=='https:'||parts.length!==4||parts[0]!==stagingName||
+  if(u.origin!==value||u.protocol!=='https:'||u.port||parts.length!==4||parts[0]!==stagingName||
      !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(parts[1])||parts[2]!=='workers'||parts[3]!=='dev'){
     throw new Error('Use the exact dedicated staging workers.dev origin shown in the sandbox dashboard.');
   }
@@ -26,7 +26,7 @@ export async function inspectStaging(origin, expectedManifest, transport=fetch){
   };
   const manifest=await observe('/content-manifest.json');
   checkStatus(manifest.res,200,manifest.path);
-  assert.deepEqual(await manifest.res.json(),expectedManifest,'The public manifest differs from the tested build.');
+  assert.deepEqual(await manifest.res.json(),expectedManifest,'The public manifest differs from the expected approved content.');
   const found={}; const timings={};
   // Sequential requests produce a small footprint and record network+server latency, not cold start or CPU.
   for(const path of expectedPaths){
@@ -39,9 +39,9 @@ export async function inspectStaging(origin, expectedManifest, transport=fetch){
     assert(noindex(found[path]),path+' lacks an X-Robots-Tag noindex header.');
   }
   assert.match(await found['/blog/'].text(),/No writing published yet/);
-  assert.deepEqual(await found['/api/posts'].json(),[],'Expected the dedicated empty staging D1, not imported posts.');
+  assert.deepEqual(await found['/api/posts'].json(),[],'Expected no publicly listed posts, not imported posts.');
   const projects=await found['/api/projects'].json();
-  assert.equal(projects.length,2,'Expected two approved baseline projects in the fresh staging database.');
+  assert.equal(projects.length,2,'Expected two publicly listed baseline projects.');
   const sitemap=await found['/sitemap.xml'].text();
   assert.match(sitemap,/\/projects\//);
   assert.doesNotMatch(sitemap,/\/blog\/[^<]+/,'Expected no old articles in the sitemap.');
@@ -57,5 +57,5 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   if(process.argv.length!==3)throw new Error('Usage: node staging-smoke.mjs <verified-sandbox-worker-origin>');
   const manifest=JSON.parse(await readFile(new URL('../../apps/static-site/out/content-manifest.json',import.meta.url),'utf8'));
   const timings=await inspectStaging(process.argv[2],manifest);
-  console.log('PASS: expected public portfolio, noindex, empty D1, genuine 404 and default-off admin/MCP/model. Observed HTTP latency (ms; not CPU or cold-start proof):',timings);
+  console.log('PASS: expected public content, noindex, no published posts, genuine 404 and default-off admin/MCP/model. Observed HTTP latency (ms; not CPU or cold-start proof):',timings);
 }

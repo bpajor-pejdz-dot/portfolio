@@ -22,11 +22,11 @@ function transport({hasNoindex=true,posts=[]}={}){
 }
 test('only the dedicated HTTPS workers.dev origin is accepted',()=>{
   assert.equal(approvedStagingOrigin(base),base);
-  for(const u of ['https://bpajor.dev','https://foo.workers.dev',base+'/x',base+'?x',base.replace('https','http'),base.replace('example-sandbox','example.sandbox')]){
+  for(const u of ['https://bpajor.dev','https://foo.workers.dev',base+'/x',base+'?x',base+':444',base.replace('https','http'),base.replace('example-sandbox','example.sandbox')]){
     assert.throws(()=>approvedStagingOrigin(u));
   }
 });
-test('checks exactly one staged build with read-only requests',async()=>{
+test('checks public staging behavior with read-only requests',async()=>{
   const results=await inspectStaging(base,manifest,transport());
   assert.equal(calls.length,13);
   assert.equal(Object.keys(results).length,12);
