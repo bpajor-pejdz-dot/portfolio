@@ -1,0 +1,9 @@
+# Owner authentication (release candidate)
+
+No external identity provider or billable feature is needed. The protected Worker accepts a single 32-byte cryptographically random key encoded as 64 lowercase hex characters, not a human password. The owner generates and stores it in their password manager; do not generate or send a real key through chat, logs, repo, or tools. Only its SHA-256 verifier and the exact HTTPS origin are configured after explicit deployment authorization, never from test values. Prefer a passkey for a richer future owner workflow; this is a single-owner release path, not account registration.
+
+The panel is unavailable unless both bindings `OWNER_KEY_SHA256` and `OWNER_ORIGIN` are valid. All form mutations require an exact Origin match. The key is compared using the Workers constant-time Web Crypto API. No database operation occurs for an invalid key. A valid login creates one opaque random session and invalidates the previous one; D1 stores only the session hash. The cookie is Secure, HttpOnly, SameSite=Strict, host-only, and valid for 15 minutes. Logout deletes the session; changing the verifier rejects previous sessions, too. To retire old keys, never restore an older verifier; the administrative configuration should be unique per deployment. These measures do not make a stolen key harmless: rotate it and use a password manager.
+
+Nothing here configures or activates a service. Bare rehearsal config remains fail-closed. `owner-smoke.mjs` generates an ephemeral key and a self-signed loopback TLS cert, binds a temporary D1, and exercises the same bundled Worker under Chromium. It does not test production account configuration, control-plane latency or guarantees about account pricing.
+
+See [Cloudflare Web Crypto API](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/) and [Markdown-it safety guidance](https://github.com/markdown-it/markdown-it/blob/master/docs/safety.md).

@@ -8,6 +8,8 @@ const base="https://bpajor.dev";
 const preview=process.env.PRIVATE_UX_REVIEW==="1";
 const release=process.env.PORTFOLIO_RELEASE==="1";
 const indexable=process.env.PORTFOLIO_INDEX==="1";
+const dynamicWriting=process.env.PORTFOLIO_DYNAMIC_WRITING==="1";
+if(dynamicWriting&&!release) throw new Error("Dynamic writing requires the reviewed release");
 if(indexable&&!release) throw new Error("Indexing is only available to the approved release");
 if(preview&&release) throw new Error("Choose private replay or the public-content release, not both");
 if(release){
@@ -35,7 +37,7 @@ const paths={"https://github.com/bpajor/pay-man-sys":"pay-management-system","ht
 for(const card of require("../content/projects.json")) {
   if(paths[card.url] && approved(registry,"projects",card.url,card)) add("source","/projects/"+paths[card.url]+"/",card.title,card.summary,{source:card.url,linkText:card.linkText});
 }
-for(const p of getPosts()){
+for(const p of dynamicWriting ? [] : getPosts()){
   const {slug,sections, ...meta}=p;
   const verified={...meta,updatedAt:meta.updatedAt??null,sections:sections.map(s=>({heading:s.heading,anchor:sectionAnchor(s.heading),text:s.body,html:s.html}))};
   if(!approved(registry,"articles",slug,verified)) continue;

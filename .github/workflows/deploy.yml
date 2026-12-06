@@ -1,10 +1,13 @@
-name: Deploy
+name: Deploy legacy GCP (manual only)
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+    inputs:
+      confirm_legacy_gcp:
+        description: Explicitly authorize a legacy GCP deployment (not Cloudflare)
+        type: boolean
+        default: false
+        required: true
 
 concurrency:
   group: deploy-main
@@ -18,6 +21,7 @@ permissions:
 jobs:
   changes:
     name: Detect deployment scope
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_legacy_gcp && github.repository == 'bpajor/portfolio' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     outputs:
       app_changed: ${{ steps.detect.outputs.app_changed }}
@@ -63,20 +67,6 @@ jobs:
       terraform_changed: ${{ needs.changes.outputs.terraform_changed == 'true' }}
       deploy_changed: ${{ needs.changes.outputs.deploy_changed == 'true' }}
 
-  deployment-disabled:
-    name: Deployment disabled
-    runs-on: ubuntu-latest
-    needs:
-      - changes
-      - verify
-    if: ${{ always() && github.event_name != 'workflow_dispatch' && vars.DEPLOY_ENABLED != 'true' && needs.changes.outputs.app_changed == 'true' }}
-    steps:
-      - name: Explain disabled deployment
-        run: |
-          echo "DEPLOY_ENABLED is not true, so push-to-main deployment is disabled."
-          echo "Set the repository variable DEPLOY_ENABLED=true after staging and production environments are configured."
-          echo "Manual workflow_dispatch runs can still deploy when you intentionally start them."
-
   deployment-skipped:
     name: Deployment skipped
     runs-on: ubuntu-latest
@@ -93,7 +83,7 @@ jobs:
       - changes
       - verify
       - terraform-apply
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || vars.DEPLOY_ENABLED == 'true') && needs.changes.outputs.app_changed == 'true' && needs.verify.result == 'success' && (needs['terraform-apply'].result == 'success' || needs['terraform-apply'].result == 'skipped') }}
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' && inputs.confirm_legacy_gcp && github.repository == 'bpajor/portfolio' && github.ref == 'refs/heads/main') && needs.changes.outputs.app_changed == 'true' && needs.verify.result == 'success' && (needs['terraform-apply'].result == 'success' || needs['terraform-apply'].result == 'skipped') }}
     environment:
       name: staging
       url: ${{ vars.BASE_URL }}
@@ -499,7 +489,7 @@ jobs:
     needs:
       - changes
       - verify
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || vars.DEPLOY_ENABLED == 'true') && needs.changes.outputs.terraform_changed == 'true' && (needs.verify.result == 'success' || needs.verify.result == 'skipped') }}
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' && inputs.confirm_legacy_gcp && github.repository == 'bpajor/portfolio' && github.ref == 'refs/heads/main') && needs.changes.outputs.terraform_changed == 'true' && (needs.verify.result == 'success' || needs.verify.result == 'skipped') }}
     uses: ./.github/workflows/terraform-plan.yml
     secrets: inherit
 
@@ -508,7 +498,7 @@ jobs:
     needs:
       - changes
       - terraform-plan
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || vars.DEPLOY_ENABLED == 'true') && needs.changes.outputs.terraform_changed == 'true' && needs['terraform-plan'].result == 'success' }}
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' && inputs.confirm_legacy_gcp && github.repository == 'bpajor/portfolio' && github.ref == 'refs/heads/main') && needs.changes.outputs.terraform_changed == 'true' && needs['terraform-plan'].result == 'success' }}
     uses: ./.github/workflows/terraform-apply.yml
     secrets: inherit
 
@@ -519,7 +509,7 @@ jobs:
       - changes
       - deploy-staging
       - terraform-apply
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || vars.DEPLOY_ENABLED == 'true') && needs.changes.outputs.app_changed == 'true' && needs['deploy-staging'].result == 'success' && (needs['terraform-apply'].result == 'success' || needs['terraform-apply'].result == 'skipped') }}
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' && inputs.confirm_legacy_gcp && github.repository == 'bpajor/portfolio' && github.ref == 'refs/heads/main') && needs.changes.outputs.app_changed == 'true' && needs['deploy-staging'].result == 'success' && (needs['terraform-apply'].result == 'success' || needs['terraform-apply'].result == 'skipped') }}
     environment:
       name: production
       url: ${{ vars.BASE_URL }}

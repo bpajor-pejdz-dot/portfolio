@@ -119,6 +119,7 @@ function PageBody({ path, sections }) {
   </>;
   if (path === "/blog/") return <>
     <PageIntro eyebrow="WRITING / INDEX" title={heading(path)} />
+    {articles.length===0 && <p>No writing published yet.</p>}
     <div className="rows">{articles.map(article => <a href={article.path} key={article.path}>
       <time className="mono" dateTime={article.date}>{article.date}</time>
       <div><strong>{article.article}</strong><p>{article.title}</p></div><span className="arr" aria-hidden="true">→</span>
@@ -126,7 +127,7 @@ function PageBody({ path, sections }) {
   </>;
   if (path === "/search/") return <>
     <PageIntro eyebrow="PORTFOLIO INDEX" title={heading(path)} body="Find a project, a section of an article, or contact details." />
-    <Search records={records} />
+    <Search records={records} dynamicWriting={process.env.PORTFOLIO_DYNAMIC_WRITING === "1"} />
   </>;
 
   const project = sections.find(section => section.source);

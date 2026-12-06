@@ -1,0 +1,16 @@
+@tailwind utilities;
+
+.portfolio-site #portfolio-rich-editor[hidden],
+.portfolio-site #portfolio-markdown-fallback[hidden] { display:none !important; }
+#portfolio-rich-editor button { border-style:solid; cursor:pointer; }
+#portfolio-rich-editor button:disabled { cursor:not-allowed; }
+#portfolio-rich-editor .ProseMirror { white-space:pre-wrap; overflow-wrap:anywhere; }
+#portfolio-rich-editor .ProseMirror a,
+#portfolio-rich-editor [aria-label="Article preview"] a { text-decoration:underline; }
+#portfolio-rich-editor [role="textbox"]:focus-visible,
+#portfolio-rich-editor button:focus-visible { outline:2px solid #7dd3fc; outline-offset:2px; }
+.portfolio-site .form [data-cover-controls][hidden],
+.portfolio-site .form [data-cover-remove][hidden],
+.portfolio-site .form [data-cover-preview][hidden] { display:none !important; }
+.portfolio-site .media-cover { min-width:0; display:grid; gap:0.65rem; }
+.portfolio-site .media-cover img { max-width:min(100%,24rem); max-height:16rem; width:auto; height:auto; }

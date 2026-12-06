@@ -257,3 +257,12 @@ body:has(.portfolio-site) { background: #f4f1e9; }
 .portfolio-site .discussion-item { background: #e8ebe1; border: 1px solid var(--line); padding: 14px; }
 .portfolio-site .discussion-item .discussion-author { font-size: 15px; }
 .portfolio-site .discussion .discussion-error { color: var(--orange); font-size: 14px; }
+.portfolio-site .cover-image { margin:1.75rem 0; max-width:100%; }
+.portfolio-site .cover-image img { display:block; max-width:100%; height:auto; }
+.portfolio-site .article-comments { max-width:42rem; margin:3rem 0; }
+.portfolio-site .article-comments ol { padding-left:1.75rem; }
+.portfolio-site .article-comments li,.portfolio-site .comment-queue article { padding:1rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.portfolio-site .article-comments time { font-size:.8rem; }
+.portfolio-site .article-comments textarea { resize:vertical; }
+
+.portfolio-site .work-copy img { max-width:100%; height:auto; }

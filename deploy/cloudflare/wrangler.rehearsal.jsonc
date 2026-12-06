@@ -1,0 +1,14 @@
+{
+  "name": "portfolio-free-local-rehearsal",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-08-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../../apps/static-site/out",
+    "binding": "ASSETS",
+    "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/blog", "/blog/*", "/api/*", "/media/*", "/sitemap.xml", "/rss.xml", "/admin", "/admin/*"]
+  }
+}

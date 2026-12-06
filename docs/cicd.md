@@ -74,19 +74,11 @@ Both staging and production deploy jobs run `deploy/compose/validate-env.sh` bef
 
 ## Main Deployment Flow
 
-`.github/workflows/deploy.yml` runs on pushes to `main` and manually through `workflow_dispatch`.
+`.github/workflows/deploy.yml` is the retained legacy GCP workflow. It does not run on push or merge. A manual run can start on the upstream `bpajor/portfolio` repository on `main` only with `confirm_legacy_gcp` deliberately checked. Do not select this workflow to publish the Cloudflare portfolio. PR checks remain separate. The legacy workflow is not part of Cloudflare cutover and should be used only with explicit production approval.
 
-Push-to-main deployments are intentionally gated while the first infrastructure setup is in progress. Keep the repository variable `DEPLOY_ENABLED` unset or set to any value other than `true` until the VM, GitHub environments, IAP deploy service account, and environment `.env` files are ready.
+Deploy scope detection is service-aware. It still starts from changed files, but also computes desired revisions for `web`, `api`, and `mcp` and compares them with previous successful production deploys that actually released each service. If an earlier API or MCP deploy failed and the retained manual workflow later deploys a web-only revision, the stale service is added back to `RELEASE_SERVICES` automatically. Release image labels use these service-specific desired revisions instead of one workflow SHA for every service.
 
-When the deployment target is ready, set this repository variable:
-
-- `DEPLOY_ENABLED`: `true`
-
-Manual `workflow_dispatch` runs are allowed even when `DEPLOY_ENABLED` is not `true`, so the first staging and production launch can be started intentionally from GitHub Actions.
-
-Deploy scope detection is service-aware. It still starts from changed files, but also computes desired revisions for `web`, `api`, and `mcp` and compares them with previous successful production deploys that actually released each service. If an earlier API or MCP deploy failed and a later web-only merge reaches `main`, the stale service is added back to `RELEASE_SERVICES` automatically. Release image labels use these service-specific desired revisions instead of one workflow SHA for every service.
-
-Before enabling automatic deploys, run the VM-side preflight checks:
+Before an approved manual GCP deployment, run the VM-side preflight checks:
 
 ```bash
 cd /opt/portfolio-staging/deploy/compose

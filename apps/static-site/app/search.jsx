@@ -1,11 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-export default function Search({ records }) {
+export default function Search({ records, dynamicWriting = false }) {
   const [query, setQuery] = useState("");
+  const [published, setPublished] = useState([]);
+  useEffect(() => {
+    if (!dynamicWriting) return;
+    const controller = new AbortController();
+    fetch("/api/posts", { signal: controller.signal, credentials: "omit" })
+      .then(response => response.ok ? response.json() : [])
+      .then(items => {
+        if (!Array.isArray(items) || controller.signal.aborted) return;
+        setPublished(items.filter(item => item && item.status === "published" &&
+          typeof item.slug === "string" && item.slug.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug) &&
+          typeof item.title === "string" && typeof item.excerpt === "string")
+          .slice(0, 100).map(item => {
+            const path = "/blog/" + item.slug + "/";
+            return { url: path, id: "main", path, title: item.excerpt, text: item.excerpt, article: item.title };
+          }));
+      }).catch(() => { /* Keep approved built-in results available during an API outage. */ });
+    return () => controller.abort();
+  }, [dynamicWriting]);
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const hits = records.filter(record => words.every(word =>
+  const hits = [...records, ...published].filter(record => words.every(word =>
     (record.title + " " + record.text + " " + (record.article || "")).toLowerCase().includes(word)));
   return <div className="search-layout">
     <div className="form search-form">

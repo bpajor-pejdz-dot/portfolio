@@ -14,6 +14,10 @@ type RichPostEditorProps = {
   initialMarkdown?: string;
   initialHtml?: string;
   media?: AdminMediaItem[];
+  markdownOnly?: boolean;
+  allowInlineMedia?: boolean;
+  onReady?: () => void;
+  onMarkdownChange?: (value: string) => void;
 };
 
 type ToolbarButtonProps = {
@@ -147,19 +151,19 @@ function replaceSelectionWithBlock(editor: Editor, block: BlockTool) {
   editor.chain().focus().insertContentAt(range, content).run();
 }
 
-export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media = [] }: RichPostEditorProps) {
+export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media = [], markdownOnly = false, allowInlineMedia = false, onReady, onMarkdownChange }: RichPostEditorProps) {
   const imageSelectRef = useRef<HTMLSelectElement>(null);
   const [markdown, setMarkdown] = useState(initialMarkdown);
   const [html, setHtml] = useState(initialHtml);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [selectionAvailable, setSelectionAvailable] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState("");
+  const [inlineImageAlt, setInlineImageAlt] = useState("");
   const editor = useEditor({
     extensions: [
-      Image.configure({
-        allowBase64: false
-      }),
+      ...(!markdownOnly || allowInlineMedia ? [Image.configure({ allowBase64: false })] : []),
       StarterKit.configure({
+        ...(markdownOnly ? { underline: false as const } : {}),
         heading: {
           levels: [2, 3, 4]
         },
@@ -177,6 +181,11 @@ export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media =
     content: initialHtml || initialMarkdown || "",
     contentType: initialHtml ? "html" : "markdown",
     immediatelyRender: false,
+    injectCSS: !markdownOnly,
+    onCreate: ({ editor: nextEditor }) => {
+      setHtml(nextEditor.getHTML());
+      onReady?.();
+    },
     editorProps: {
       attributes: {
         "aria-label": "Article editor",
@@ -187,6 +196,7 @@ export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media =
     onUpdate: ({ editor: nextEditor }) => {
       const nextMarkdown = (nextEditor as Editor & { getMarkdown: () => string }).getMarkdown();
       setMarkdown(nextMarkdown.trim());
+      onMarkdownChange?.(nextMarkdown.trim());
       setHtml(nextEditor.getHTML());
       setSelectionAvailable(hasSelectedText(nextEditor));
     },
@@ -202,7 +212,10 @@ export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media =
     if (!editor || !image) {
       return;
     }
-    editor.chain().focus().setImage({ src: image.url, alt: image.altText }).run();
+    const alt = markdownOnly ? inlineImageAlt.trim() : image.altText;
+    if (markdownOnly && !alt) return;
+    editor.chain().focus().setImage({ src: image.url, alt }).run();
+    if (markdownOnly) setInlineImageAlt("");
   }
   const hasSelection = selectionAvailable && hasSelectedText(editor);
 
@@ -251,9 +264,9 @@ export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media =
           <ToolbarButton label="Italic" isActive={editor?.isActive("italic")} onClick={() => editor?.chain().focus().toggleItalic().run()}>
             <Italic size={16} aria-hidden="true" />
           </ToolbarButton>
-          <ToolbarButton label="Underline" isActive={editor?.isActive("underline")} onClick={() => editor?.chain().focus().toggleUnderline().run()}>
+          {!markdownOnly && <ToolbarButton label="Underline" isActive={editor?.isActive("underline")} onClick={() => editor?.chain().focus().toggleUnderline().run()}>
             <UnderlineIcon size={16} aria-hidden="true" />
-          </ToolbarButton>
+          </ToolbarButton>}
           <ToolbarButton label="Bullet list" disabled={!hasSelection} isActive={editor?.isActive("bulletList")} onClick={() => editor && replaceSelectionWithBlock(editor, "bulletList")}>
             <List size={16} aria-hidden="true" />
           </ToolbarButton>
@@ -272,10 +285,11 @@ export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media =
           <ToolbarButton label="Remove link" disabled={!editor?.isActive("link")} onClick={() => editor?.chain().focus().unsetLink().run()}>
             <Unlink size={16} aria-hidden="true" />
           </ToolbarButton>
-          <label className="flex min-w-48 items-center gap-2 text-xs text-slate-300">
+          {(!markdownOnly || allowInlineMedia) && <><label className="flex min-w-48 items-center gap-2 text-xs text-slate-300">
             Inline image
             <select
               ref={imageSelectRef}
+              aria-label="Inline image"
               value={selectedImageId}
               onChange={(event) => setSelectedImageId(event.target.value)}
               disabled={media.length === 0}
@@ -287,9 +301,13 @@ export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media =
               ))}
             </select>
           </label>
-          <ToolbarButton label="Insert image" disabled={!selectedImage || !editor} onClick={insertSelectedImage}>
+          {markdownOnly && selectedImage && <label className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+            Inline image description
+            <input maxLength={160} value={inlineImageAlt} onChange={(event) => setInlineImageAlt(event.target.value)} />
+          </label>}
+          <ToolbarButton label="Insert image" disabled={!selectedImage || !editor || (markdownOnly && !inlineImageAlt.trim())} onClick={insertSelectedImage}>
             <ImageIcon size={16} aria-hidden="true" />
-          </ToolbarButton>
+          </ToolbarButton></>}
         </div> : null}
         {mode === "edit" ? (
           <EditorContent
@@ -304,8 +322,10 @@ export function RichPostEditor({ initialMarkdown = "", initialHtml = "", media =
           />
         )}
       </div>
-      <input type="hidden" name="contentMarkdown" value={markdown} />
-      <input type="hidden" name="contentHtmlSanitized" value={html} />
+      {!markdownOnly && <>
+        <input type="hidden" name="contentMarkdown" value={markdown} />
+        <input type="hidden" name="contentHtmlSanitized" value={html} />
+      </>}
     </div>
   );
 }
