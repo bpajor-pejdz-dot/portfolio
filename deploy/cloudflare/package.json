@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "sh build.sh",
-    "test": "npm run dry-run && node smoke.mjs && node owner-smoke.mjs && node project-smoke.mjs && node mcp-smoke.mjs",
+    "test": "npm run dry-run && node smoke.mjs && node owner-smoke.mjs && node project-smoke.mjs && node mcp-smoke.mjs && node --test staging-config.test.mjs staging-smoke.test.mjs",
     "dry-run": "wrangler deploy --dry-run --config wrangler.rehearsal.jsonc --outdir dist/wrangler"
   },
   "devDependencies": {

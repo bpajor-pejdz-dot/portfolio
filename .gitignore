@@ -34,3 +34,6 @@ deploy/compose/postgres-data/
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+
+# Cloudflare staging account bindings stay local.
+/deploy/cloudflare/.staging.generated.jsonc

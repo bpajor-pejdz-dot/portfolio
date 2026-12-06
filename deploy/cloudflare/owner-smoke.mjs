@@ -90,12 +90,14 @@ try{
   await page.getByLabel('Excerpt').fill('Current saved version.');
   await page.getByRole('button',{name:'Save draft'}).click();
   await expect(page.getByLabel('Excerpt')).toHaveValue('Current saved version.');
-  await stale.getByLabel('Article Markdown').fill('Unsaved text from the older tab.');
+  await stale.getByLabel('Article Markdown').fill('\nUnsaved text from the older tab.');
   await stale.getByRole('button',{name:'Save draft'}).click();
   await expect(stale.getByRole('alert')).toContainText('Nothing was saved');
-  await expect(stale.getByLabel('Article Markdown')).toHaveValue('Unsaved text from the older tab.');
+  await expect(stale.getByLabel('Article Markdown')).toHaveValue('\nUnsaved text from the older tab.');
   await expect(stale.getByRole('button',{name:'Save draft'})).toHaveCount(0);
   await expect(stale.locator('input[name=revision]')).toHaveCount(0);
+  await expect(stale.getByLabel('Article Markdown')).not.toBeEditable();
+  await expect(stale.locator('form, input[type=file], #portfolio-rich-editor, script[type=module]')).toHaveCount(0);
   assert.match((await db.prepare('SELECT markdown FROM posts WHERE slug=?').bind('cloudflare-panel-smoke').first()).markdown,/Local heading/);
   const duplicate=await context.newPage();
   await duplicate.goto('/admin/posts/new');
@@ -106,6 +108,8 @@ try{
   await expect(duplicate.getByRole('alert')).toContainText('slug is already in use');
   await expect(duplicate.getByLabel('Title').first()).toHaveValue('Unsaved duplicate title');
   await expect(duplicate.getByLabel('Article Markdown')).toHaveValue('Unsaved body after duplicate-slug validation.');
+  await expect(duplicate.getByLabel('Article Markdown')).toBeEditable();
+  await expect(duplicate.getByRole('button',{name:'Save draft'})).toBeVisible();
   await duplicate.close();
   await stale.close();
   const cross=await mf.dispatchFetch(base+editPath,{method:'POST',headers:{Origin:'https://different.invalid',Cookie:replay},body:new URLSearchParams({action:'published'})});
@@ -223,6 +227,10 @@ try{
   assert.equal(bytes.status(),200);
   assert.equal(bytes.headers()['content-type'],'image/jpeg');
   assert.match(bytes.headers()['cache-control'],/no-store/);
+  assert.match(bytes.headers()['x-robots-tag'],/\bnoindex\b/);
+  const publicMedia=await publicPage.request.get(coverPublic);
+  assert.equal(publicMedia.status(),200);
+  assert.match(publicMedia.headers()['x-robots-tag'],/\bnoindex\b/);
   const invalid=await rich.request.post('/admin/media/upload',{headers:{Origin:base,'Content-Type':'image/jpeg'},data:Buffer.from('not an image')});
   assert.equal(invalid.status(),400);
   const wrongOrigin=await rich.request.post('/admin/media/upload',{headers:{Origin:'https://other.invalid','Content-Type':'image/jpeg'},data:Buffer.from('invalid')});
