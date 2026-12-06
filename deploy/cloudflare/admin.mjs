@@ -21,27 +21,37 @@ const textFields={title:160,slug:80,excerpt:600,markdown:20000,seoTitle:160,seoD
 const defaults={title:'',slug:'',excerpt:'',markdown:'',seo_title:'',seo_description:'',tags:'[]',status:'draft',cover_id:null,cover_alt:''};
 const select='id,slug,title,excerpt,markdown,status,seo_title,seo_description,tags,published_at,updated_at,cover_id,cover_alt,media_revision';
 const formatTags=value=>JSON.parse(value).join(', ');
-function editor(row=defaults,error='',status=200,images=[]){
+function editor(row=defaults,error='',status=200,images=[],conflict=false){
   const action=row.id?'/admin/posts/'+row.id:'/admin/posts/new';
   const displayState=row.published_at?'<p>Published URL: <a href="/blog/'+esc(row.slug)+'/">/blog/'+esc(row.slug)+'/</a></p>':'';
   const mediaOptions='<option value="">No cover</option>'+images.map(image=>'<option value="'+esc(image.id)+'"'+(image.id===row.cover_id?' selected':'')+'>'+esc(image.label||'Image '+image.id.slice(0,8))+' ('+image.width+'×'+image.height+')</option>').join('');
   return view(row.id?'Edit post':'New post',displayState+(error?'<p role="alert">'+esc(error)+'</p>':'')+
-    '<form class="form" method="post" action="'+action+'"><label>Title <input name="title" maxlength="160" required value="'+esc(row.title)+'"></label>'+
+    (conflict?'<p><a href="'+action+'" target="_blank" rel="noopener">Open latest version in a new tab</a>. Copy any changes you want to keep.</p>':'')+
+    '<form class="form" method="post" action="'+action+'">'+(row.id&&!conflict?'<input type="hidden" name="revision" value="'+esc(row.media_revision)+'">':'')+'<label>Title <input name="title" maxlength="160" required value="'+esc(row.title)+'"></label>'+
     '<label>Slug <input name="slug" maxlength="80" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="'+esc(row.slug)+'"'+(row.published_at?' readonly':'')+'></label>'+
     '<label>Excerpt <textarea name="excerpt" maxlength="600" rows="3">'+esc(row.excerpt)+'</textarea></label>'+
     '<div id="portfolio-rich-editor" hidden></div><label id="portfolio-markdown-fallback">Article Markdown <textarea id="portfolio-markdown" name="markdown" maxlength="20000" rows="14">'+esc(row.markdown)+'</textarea></label>'+
-    '<label>Tags, comma-separated <input name="tags" maxlength="500" value="'+esc(formatTags(row.tags))+'"></label>'+
+    '<label>Tags, comma-separated <input name="tags" maxlength="500" value="'+esc(row.submittedTags??formatTags(row.tags))+'"></label>'+
     '<label>SEO title <input name="seoTitle" maxlength="160" value="'+esc(row.seo_title)+'"></label>'+
     '<label>SEO description <textarea name="seoDescription" maxlength="600" rows="2">'+esc(row.seo_description)+'</textarea></label>'+
     '<fieldset class="media-cover" id="portfolio-cover"><legend>Cover image (optional)</legend><label>Cover from media library <select name="coverId">'+mediaOptions+'</select></label><label>Image description <input name="coverAlt" maxlength="160" value="'+esc(row.cover_alt)+'"></label>'+
     '<label data-cover-controls hidden>Choose cover image <input type="file" accept="image/jpeg,image/png,image/webp"></label><p data-cover-status role="status"></p><img data-cover-preview alt=""'+(row.cover_id?' src="/admin/media/'+esc(row.cover_id)+'"':' hidden')+'><button type="button" class="btn" data-cover-remove hidden>Remove cover</button><noscript><p>JavaScript is required only to upload new images. You can select an existing cover without it.</p></noscript></fieldset>'+
-    '<div class="inline-links"><button class="btn" name="action" value="draft" type="submit">Save draft</button><button class="btn" name="action" value="published" type="submit">Publish</button>'+
-    (row.id?'<button class="btn" name="action" value="archived" type="submit">Archive</button>':'')+'</div></form>',status,true,true);
+    (conflict?'':'<div class="inline-links"><button class="btn" name="action" value="draft" type="submit">Save draft</button><button class="btn" name="action" value="published" type="submit">Publish</button>'+
+    (row.id?'<button class="btn" name="action" value="archived" type="submit">Archive</button>':'')+'</div>')+'</form>',status,true,true);
 }
 async function update(request,env,previous){
-  const fail=async (message,status)=>editor(previous??defaults,message,status,await listMedia(env.DB));
   const data=await boundedForm(request,65000);
+  const clipped=(name,fallback='')=>{
+    const value=data?.get(name);
+    return typeof value==='string'?value.slice(0,textFields[name]):fallback;
+  };
+  const retry=data?{...(previous??defaults),title:clipped('title'),slug:previous?.published_at?previous.slug:clipped('slug'),
+    excerpt:clipped('excerpt'),markdown:clipped('markdown'),seo_title:clipped('seoTitle'),seo_description:clipped('seoDescription'),
+    submittedTags:clipped('tags'),cover_id:imageId.test(clipped('coverId'))?clipped('coverId'):null,cover_alt:clipped('coverAlt')}:previous??defaults;
+  const fail=async (message,status,conflict=false)=>editor(retry,message,status,await listMedia(env.DB),conflict);
   if(!data)return fail('The form could not be read.',400);
+  const originalRevision=data.get('revision');
+  if(previous&&originalRevision!==previous.media_revision)return fail('The post changed since you opened this editor. Nothing was saved.',409,true);
   const fields={};
   for(const [name,max] of Object.entries(textFields)){
     const value=data.get(name)??((name==='coverId'||name==='coverAlt')?'':null);
@@ -67,7 +77,7 @@ async function update(request,env,previous){
   const revision=crypto.randomUUID();
   const write=previous?
     await env.DB.prepare('UPDATE OR IGNORE posts SET slug=?,title=?,excerpt=?,markdown=?,status=?,seo_title=?,seo_description=?,tags=?,cover_id=?,cover_alt=?,updated_at=?,published_at=?,media_revision=? WHERE id=? AND media_revision=?')
-      .bind(...values,time,publishedAt,revision,id,previous.media_revision):
+      .bind(...values,time,publishedAt,revision,id,originalRevision):
     await env.DB.prepare('INSERT OR IGNORE INTO posts (slug,title,excerpt,markdown,status,seo_title,seo_description,tags,cover_id,cover_alt,created_at,updated_at,published_at,id,media_revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(...values,time,time,publishedAt,id,revision);
   // Only the write that wins the revision may change associations. D1 batches are atomic.
@@ -76,7 +86,11 @@ async function update(request,env,previous){
     env.DB.prepare('DELETE FROM post_inline_images WHERE post_id=? AND EXISTS (SELECT 1 FROM posts WHERE id=? AND media_revision=?)').bind(id,id,revision),
     ...inline.map(image=>env.DB.prepare('INSERT INTO post_inline_images(post_id,image_id) SELECT id,? FROM posts WHERE id=? AND media_revision=?').bind(image,id,revision))
   ]);
-  if(!result.meta.changes)return fail('The slug is already in use or the post changed. Reload and retry.',409);
+  if(!result.meta.changes){
+    const current=previous&&await env.DB.prepare('SELECT media_revision FROM posts WHERE id=?').bind(id).first();
+    if(previous&&current?.media_revision!==originalRevision)return fail('The post changed since you opened this editor. Nothing was saved.',409,true);
+    return fail('The slug is already in use. Choose a different slug.',409);
+  }
   return redirect('/admin/posts/'+id);
 }
 export async function admin(request,env){

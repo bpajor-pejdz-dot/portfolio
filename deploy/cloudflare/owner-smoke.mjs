@@ -45,7 +45,7 @@ server.on('request',async(req,res)=>{
 let browser;
 try{
   const db=await mf.getD1Database('DB');
-  for(const name of ['0001_publishing.sql','0002_owner_sessions.sql','0003_covers.sql','0004_cover_index.sql','0005_comments.sql','0006_inline_media.sql','0007_project_copy.sql']){
+  for(const name of ['0001_publishing.sql','0002_owner_sessions.sql','0003_covers.sql','0004_cover_index.sql','0005_comments.sql','0006_inline_media.sql','0007_project_copy.sql','0008_new_projects.sql']){
     const sql=await readFile(new URL('migrations/'+name,import.meta.url),'utf8');
     await db.exec(sql.split(';').map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean).map(s=>s+';').join('\n'));
   }
@@ -85,6 +85,29 @@ try{
   assert.equal((await page.request.get('/blog/cloudflare-panel-smoke/')).status(),404);
   assert.doesNotMatch(await (await page.request.get('/sitemap.xml')).text(),/cloudflare-panel-smoke/);
   const editPath=new URL(page.url()).pathname;
+  const stale=await context.newPage();
+  await stale.goto(editPath);
+  await page.getByLabel('Excerpt').fill('Current saved version.');
+  await page.getByRole('button',{name:'Save draft'}).click();
+  await expect(page.getByLabel('Excerpt')).toHaveValue('Current saved version.');
+  await stale.getByLabel('Article Markdown').fill('Unsaved text from the older tab.');
+  await stale.getByRole('button',{name:'Save draft'}).click();
+  await expect(stale.getByRole('alert')).toContainText('Nothing was saved');
+  await expect(stale.getByLabel('Article Markdown')).toHaveValue('Unsaved text from the older tab.');
+  await expect(stale.getByRole('button',{name:'Save draft'})).toHaveCount(0);
+  await expect(stale.locator('input[name=revision]')).toHaveCount(0);
+  assert.match((await db.prepare('SELECT markdown FROM posts WHERE slug=?').bind('cloudflare-panel-smoke').first()).markdown,/Local heading/);
+  const duplicate=await context.newPage();
+  await duplicate.goto('/admin/posts/new');
+  await duplicate.getByLabel('Title').first().fill('Unsaved duplicate title');
+  await duplicate.getByLabel('Slug').fill('cloudflare-panel-smoke');
+  await duplicate.getByLabel('Article Markdown').fill('Unsaved body after duplicate-slug validation.');
+  await duplicate.getByRole('button',{name:'Save draft'}).click();
+  await expect(duplicate.getByRole('alert')).toContainText('slug is already in use');
+  await expect(duplicate.getByLabel('Title').first()).toHaveValue('Unsaved duplicate title');
+  await expect(duplicate.getByLabel('Article Markdown')).toHaveValue('Unsaved body after duplicate-slug validation.');
+  await duplicate.close();
+  await stale.close();
   const cross=await mf.dispatchFetch(base+editPath,{method:'POST',headers:{Origin:'https://different.invalid',Cookie:replay},body:new URLSearchParams({action:'published'})});
   assert.equal(cross.status,403);
   await page.getByRole('button',{name:'Publish',exact:true}).click();
@@ -305,6 +328,32 @@ try{
   await expect(rich.getByLabel('Project title')).toHaveValue('Pay Management System');
   await publicPage.goto('/projects/');
   await expect(publicPage.getByRole('link',{name:'Pay Management System',exact:true})).toBeVisible();
+  await rich.getByRole('link',{name:'Projects',exact:true}).click();
+  await rich.getByRole('link',{name:'New project',exact:true}).click();
+  await rich.getByLabel('Project URL slug').fill('sandbox-case-study');
+  await rich.getByLabel('Project title').fill('New Quartz Project');
+  await rich.getByLabel('Project summary').fill('An example of publish and withdrawal.');
+  await rich.getByRole('button',{name:'Save draft'}).click();
+  await expect(rich.getByRole('heading',{name:'Edit project',exact:true})).toBeVisible();
+  const addedPath='/work/sandbox-case-study/';
+  assert.equal((await publicPage.request.get(addedPath)).status(),404);
+  assert.doesNotMatch(await (await publicPage.request.get('/sitemap.xml')).text(),/sandbox-case-study/);
+  await rich.getByRole('button',{name:'Publish project',exact:true}).click();
+  await expect(rich.getByRole('link',{name:'Open public project'})).toBeVisible();
+  assert.match(await (await publicPage.request.get('/sitemap.xml')).text(),/sandbox-case-study/);
+  await publicPage.goto('/projects/');
+  await publicPage.getByRole('link',{name:'New Quartz Project',exact:true}).click();
+  await expect(publicPage.getByRole('heading',{name:'New Quartz Project',exact:true})).toBeVisible();
+  await publicPage.goto('/search/');
+  await publicPage.getByRole('searchbox').fill('quartz');
+  await expect(publicPage.getByRole('link',{name:/New Quartz Project/})).toBeVisible();
+  await rich.getByRole('button',{name:'Withdraw project',exact:true}).click();
+  await expect(rich.getByText('Status: archived')).toBeVisible();
+  assert.equal((await publicPage.request.get(addedPath)).status(),404);
+  assert.doesNotMatch(await (await publicPage.request.get('/sitemap.xml')).text(),/sandbox-case-study/);
+  await publicPage.reload();
+  await publicPage.getByRole('searchbox').fill('quartz');
+  await expect(publicPage.getByText('0 results',{exact:true})).toBeVisible();
   const replacement=await login(key);
   assert.equal(replacement.status,303);
   const laterCookie=replacement.headers.get('Set-Cookie').split(';')[0];

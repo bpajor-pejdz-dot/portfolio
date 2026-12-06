@@ -5,7 +5,7 @@ import { ContactForm } from "../ui/contact-form";
 import { PortfolioChat } from "../chat";
 import { articles, paths, profile, projects, records } from "../content";
 import Search from "../search";
-import {ProjectCopyProvider,ProjectText} from "../project-copy";
+import {AddedProjectCards,ProjectCopyProvider,ProjectText} from "../project-copy";
 import firstRelease from "../../content/first-release.json";
 
 const privateReview = process.env.PRIVATE_UX_REVIEW === "1";
@@ -117,7 +117,7 @@ function PageBody({ path, sections }) {
   </div>;
   if (path === "/projects/") return <>
     <PageIntro eyebrow="PERSONAL WORK" title={heading(path)} />
-    <div className="projects project-index">{projects.map(project => <ProjectCard key={project.path} project={project} />)}</div>
+    <div className="projects project-index">{projects.map(project => <ProjectCard key={project.path} project={project} />)}<AddedProjectCards /></div>
   </>;
   if (path === "/blog/") return <>
     <PageIntro eyebrow="WRITING / INDEX" title={heading(path)} />
@@ -128,7 +128,7 @@ function PageBody({ path, sections }) {
     </a>)}</div>
   </>;
   if (path === "/search/") return <>
-    <PageIntro eyebrow="PORTFOLIO INDEX" title={heading(path)} body="Find a project, a section of an article, or contact details." />
+    <PageIntro eyebrow="PORTFOLIO INDEX" title={heading(path)} body={process.env.PORTFOLIO_DYNAMIC_WRITING === "1" ? "Find a project, a published article by title or summary, or contact details." : "Find a project, a section of an article, or contact details."} />
     <Search records={records} dynamicWriting={process.env.PORTFOLIO_DYNAMIC_WRITING === "1"} />
   </>;
 

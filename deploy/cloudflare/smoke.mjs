@@ -31,7 +31,7 @@ const get=path=>mf.dispatchFetch(base+path,{redirect:'manual'});
 let browser;
 try{
   const db=await mf.getD1Database('DB');
-  for(const name of ['0001_publishing.sql','0002_owner_sessions.sql','0003_covers.sql','0004_cover_index.sql','0005_comments.sql','0006_inline_media.sql','0007_project_copy.sql']){
+  for(const name of ['0001_publishing.sql','0002_owner_sessions.sql','0003_covers.sql','0004_cover_index.sql','0005_comments.sql','0006_inline_media.sql','0007_project_copy.sql','0008_new_projects.sql']){
     const sql=await readFile(new URL('migrations/'+name,import.meta.url),'utf8');
     await db.exec(sql.split(';').map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean).map(s=>s+';').join('\n'));
   }
@@ -47,7 +47,7 @@ try{
   assert.deepEqual(await (await get('/api/posts')).json(),[]);
   const time='2026-12-06T10:00:00.000Z';
   for(const [slug,status] of [['public-note','published'],['private-note','draft']]){
-    await db.prepare('INSERT INTO posts (id,slug,title,excerpt,markdown,status,seo_title,seo_description,tags,created_at,updated_at,published_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(slug,slug,'A <real> note','Résumé','Zażółć gęślą. <script>alert(1)</script>\n\n![external image](https://example.invalid/leak.jpg)',status,'','','[]',time,time,status==='published'?time:null).run();
+    await db.prepare('INSERT INTO posts (id,slug,title,excerpt,markdown,status,seo_title,seo_description,tags,created_at,updated_at,published_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(slug,slug,status==='published'?'A <real> note':'Unpublished-cobalt-title',status==='published'?'Résumé':'Unpublished-lilac-summary','Zażółć gęślą. <script>alert(1)</script>\n\n![external image](https://example.invalid/leak.jpg)',status,'','','[]',time,time,status==='published'?time:null).run();
   }
   assert.equal((await get('/blog/private-note/')).status,404);
   assert.equal((await get('/api/posts/private-note')).status,404);
@@ -73,8 +73,10 @@ try{
   await expect(page.getByRole('link',{name:/Pay Management System/i})).toBeVisible();
   await page.getByRole('searchbox').fill('note');
   await expect(page.getByRole('link',{name:/A <real> note/i})).toBeVisible();
-  await page.getByRole('searchbox').fill('private-note');
-  await expect(page.getByText('0 results',{exact:true})).toBeVisible();
+  for (const phrase of ['Unpublished-cobalt-title','Unpublished-lilac-summary']) {
+    await page.getByRole('searchbox').fill(phrase);
+    await expect(page.getByText('0 results',{exact:true})).toBeVisible();
+  }
   const currentProjects=await (await get('/api/projects')).json();
   assert.equal(currentProjects.length,2);
   assert(currentProjects.some(row=>row.title==='Pay Management System'));

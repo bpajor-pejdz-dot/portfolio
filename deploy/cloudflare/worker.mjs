@@ -4,7 +4,8 @@ import {markup} from './markdown.mjs';
 import {readMedia} from './media.mjs';
 import {enabledOrigin,readSession} from './owner.mjs';
 import {commentSlug,showComments,submitComment} from './comments.mjs';
-import {publishedProjects} from './projects.mjs';
+import {addedProjects,projectDetail,publishedProjects} from './projects.mjs';
+import {mcp} from './mcp.mjs';
 
 const origin='https://bpajor.dev';
 const common={'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'strict-origin-when-cross-origin','Cache-Control':'no-store'};
@@ -26,6 +27,7 @@ const mapPost=row=>({id:row.id,slug:row.slug,title:row.title,excerpt:row.excerpt
 const list=async (db,limit=100)=>(await db.prepare("SELECT id,slug,title,excerpt,published_at,tags FROM posts WHERE status='published' ORDER BY published_at DESC,slug LIMIT ?").bind(limit).all()).results.filter(row=>eligible.test(blogPath(row.slug))&&row.slug.length<=80);
 async function worker(request,env) {
   const {pathname,origin:requestOrigin}=new URL(request.url);
+  if(pathname==='/mcp'||pathname==='/mcp/')return mcp(request,env);
   if(pathname==='/admin'||pathname.startsWith('/admin/'))return admin(request,env);
   if(pathname.startsWith('/api/admin/'))return json({error:'Administration API unavailable'},503);
   const commentPath=commentSlug.exec(pathname);
@@ -39,6 +41,13 @@ async function worker(request,env) {
   }
   const api=pathname.startsWith('/api/');
   if(pathname==='/api/projects')return json(await publishedProjects(env.DB));
+  if(pathname==='/work'||pathname.startsWith('/work/')){
+    const project=await projectDetail(env.DB,pathname);
+    if(!project)return page('Not found','/projects/',heading('PERSONAL WORK','Project not found'),404);
+    if(pathname!==project.path)return new Response(null,{status:308,headers:{Location:project.path,...common}});
+    const source=project.source?'<p><a class="textlink" href="'+esc(project.source)+'" rel="noopener noreferrer">Project link →</a></p>':'';
+    return page(project.title,project.path,'<p><a class="crumb" href="/projects/">← All projects</a></p>'+heading('PERSONAL WORK',project.title,project.summary)+source,200,project.summary);
+  }
   if(pathname==='/blog')return new Response(null,{status:308,headers:{Location:'/blog/',...common}});
   const detail=eligible.exec(pathname);
   const apiDetail=/^\/api\/posts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(pathname);
@@ -46,7 +55,7 @@ async function worker(request,env) {
     const rows=await list(env.DB);
     if(api)return json(rows.map(mapPost));
     if(pathname==='/sitemap.xml'){
-      const paths=[...new Set([...publicPaths,...rows.map(row=>blogPath(row.slug))])];
+      const paths=[...new Set([...publicPaths,...rows.map(row=>blogPath(row.slug)),...(await addedProjects(env.DB)).map(row=>row.path)])];
       return response('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(path=>'<url><loc>'+esc(origin+path)+'</loc></url>').join('')+'</urlset>','application/xml; charset=utf-8');
     }
     if(pathname==='/rss.xml')return response('<rss version="2.0"><channel><title>Błażej Pajor</title><link>'+origin+'</link><description>Writing</description>'+rows.map(row=>'<item><title>'+esc(row.title)+'</title><link>'+origin+blogPath(row.slug)+'</link><guid>'+origin+blogPath(row.slug)+'</guid></item>').join('')+'</channel></rss>','application/rss+xml; charset=utf-8');
@@ -73,6 +82,7 @@ export default {async fetch(request,env) {
   } catch {
     const path=new URL(request.url).pathname;
     if(path==='/admin'||path.startsWith('/admin/'))return json({error:'Administration unavailable'},503);
-    return path.startsWith('/api/')?json({error:'Content store unavailable'},503):page('Writing unavailable','/blog/',heading('WRITING','Writing is temporarily unavailable.'),503);
+    if(path==='/work'||path.startsWith('/work/'))return page('Project unavailable','/projects/',heading('PERSONAL WORK','Project temporarily unavailable.'),503);
+    return (path.startsWith('/api/')||path==='/mcp'||path==='/mcp/')?json({error:'Content store unavailable'},503):page('Writing unavailable','/blog/',heading('WRITING','Writing is temporarily unavailable.'),503);
   }
 }};
