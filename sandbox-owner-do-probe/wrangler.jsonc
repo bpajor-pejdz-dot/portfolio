@@ -1,0 +1,8 @@
+{
+  "name":"bpajor-owner-do-probe-5dd2bc66","main":"./disposable-kdf-probe.mjs",
+  "account_id":"4812d48f768a58e5ffa228784802b2bd","compatibility_date":"2026-08-06",
+  "compatibility_flags":["nodejs_compat"],"workers_dev":true,"preview_urls":false,
+  "durable_objects":{"bindings":[{"name":"OWNER_KDF","class_name":"SandboxProbeEngine"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["SandboxProbeEngine"]}],
+  "observability":{"enabled":true}
+}
